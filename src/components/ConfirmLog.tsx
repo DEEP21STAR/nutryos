@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import { FoodThumb } from '@/components/FoodThumb'
+import { myFoodImageFor } from '@/lib/myFoods'
 import type { FoodItem, Goals, MacroTotals } from '@/lib/types'
 import { sumMacros, type Meal } from '@/lib/types'
 import { cn, uid } from '@/lib/utils'
@@ -385,6 +387,7 @@ export function ConfirmLog({
               <p className="mb-1.5 text-caption font-semibold uppercase tracking-wide text-accent-energy">Added fats (oil, butter, dressing)</p>
             )}
             <div className="flex items-center gap-2">
+              <FoodThumb name={item.name} imageUrl={myFoodImageFor(item.name)} size={40} />
               <input
                 value={item.name}
                 onChange={(e) => updateItem(item.id, { name: e.target.value })}

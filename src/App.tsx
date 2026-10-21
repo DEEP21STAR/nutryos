@@ -12,6 +12,8 @@ import { StreakBanner } from '@/components/StreakBanner'
 import { WaterTracker } from '@/components/WaterTracker'
 import { HabitStreaks } from '@/components/HabitStreaks'
 import { RecentMeals } from '@/components/RecentMeals'
+import { MyFoodsChips } from '@/components/MyFoodsChips'
+import { recordLoggedItems } from '@/lib/myFoods'
 import { WorkoutTracker } from '@/components/WorkoutTracker'
 import { MealTimeline } from '@/components/MealTimeline'
 import { TipsTicker } from '@/components/TipsTicker'
@@ -504,6 +506,7 @@ export default function App() {
     }
     try {
       const savedMeal = await insertMeal(userId, null, items.map((it) => ({ ...it, id: uid() })))
+      recordLoggedItems(items)
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
       fireConfetti()
       hapticCelebrate()
@@ -543,6 +546,7 @@ export default function App() {
         isEatingOut: draft.isEatingOut,
         restaurantName: draft.restaurantName,
       })
+      recordLoggedItems(draft.items)
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
       setStatusMessage(null)
       fireConfetti()
@@ -656,6 +660,7 @@ export default function App() {
           )}
           {/* Meals + empty-state "Log a meal" CTA sit directly under the ring (reorder only) so the
               primary action isn't the 4th card down. */}
+          <MyFoodsChips refreshKey={meals.length} onQuickLog={handleQuickLog} />
           <div data-tour="timeline">
             <MealTimeline meals={meals} onAddMeal={() => setStage('mode-select')} />
           </div>
