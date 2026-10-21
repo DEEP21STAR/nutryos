@@ -8,7 +8,7 @@ import { saveDisplayName } from '@/lib/avatarRepo'
 import { isAnonymousAccount, isGoogleLinked, linkGoogleAccount } from '@/lib/accountLink'
 import { downloadJson, exportUserData } from '@/lib/dataExport'
 import { LegalPage } from '@/components/LegalPage'
-import { getCloudAiOptIn, setCloudAiOptIn } from '@/lib/cloudAi'
+import { AI_DAILY_CAP, aiCallsToday, getCloudAiOptIn, isPrivateMode, setCloudAiOptIn, setPrivateMode } from '@/lib/cloudAi'
 import { getOllamaUrl, setOllamaUrl } from '@/lib/ollamaVision'
 
 const PREMIUM_FEATURES = [
@@ -68,6 +68,7 @@ export function SettingsPanel({
   const [linkError, setLinkError] = useState<string | null>(null)
   const [exportingData, setExportingData] = useState(false)
   const [cloudAi, setCloudAi] = useState(getCloudAiOptIn)
+  const [privateMode, setPrivateModeState] = useState(isPrivateMode)
   const [ollamaUrl, setOllamaUrlState] = useState(getOllamaUrl)
 
   useEffect(() => {
@@ -319,6 +320,26 @@ export function SettingsPanel({
         <section className="glass-card flex flex-col gap-3 p-4">
           <h3 className="text-body font-semibold">Privacy</h3>
           <label className="flex items-center justify-between gap-3">
+            <span className="text-body text-text-secondary">Private mode (no cloud AI at all)</span>
+            <input
+              type="checkbox"
+              role="switch"
+              data-testid="private-mode-switch"
+              checked={privateMode}
+              onChange={(e) => {
+                setPrivateMode(e.target.checked)
+                setPrivateModeState(e.target.checked)
+                setCloudAi(getCloudAiOptIn())
+                flashToast(e.target.checked ? 'Private mode on: no cloud AI' : 'Private mode off')
+              }}
+              className="h-5 w-5 accent-accent-ai"
+            />
+          </label>
+          <p className="text-caption text-text-tertiary">
+            When on, no photo, food name or note is sent anywhere for AI. Voice runs on this phone, and foods come from My
+            Foods and the NZ/AU table. Food-name lookups to Open Food Facts still happen.
+          </p>
+          <label className="flex items-center justify-between gap-3">
             <span className="text-body text-text-secondary">Cloud AI estimates</span>
             <input
               type="checkbox"
@@ -335,7 +356,9 @@ export function SettingsPanel({
           <p className="text-caption text-text-tertiary">
             Off by default. When a food isn't in your foods, the NZ/AU food table or Open Food Facts, NUTRYOS can ask
             Google's free AI to estimate it. Only the food name and portion are sent, and Google may use them to improve
-            their products. When this is off you'll be asked each time.
+            their products. When this is off you'll be asked each time. Google's free tier: your photo or food text may be
+            read by people and used to improve Google's products, so don't send photos with faces or personal documents.
+            Limit: {AI_DAILY_CAP} AI estimates a day ({aiCallsToday()} used today); after that, logging still works from your foods.
           </p>
           <label className="flex flex-col gap-1">
             <span className="text-body text-text-secondary">Your own Ollama server (optional)</span>

@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase'
+import { invokeIdentifyFood } from '@/lib/cloudAi'
 import type { IdentifiedItem } from '@/lib/ollamaVision'
 import type { CloudFixOp } from '@/lib/fixIt'
 
@@ -59,7 +59,7 @@ export async function analysePlateViaCloud(photo: Blob, note: string): Promise<P
   const body: Record<string, unknown> = { imageBase64, mimeType: photo.type || 'image/jpeg', split: true }
   const n = note.trim().slice(0, 300)
   if (n) body.note = n
-  const { data, error } = await supabase.functions.invoke<{ items?: RawPlateItem[]; note_applied?: unknown; error?: string }>('identify-food', { body })
+  const { data, error } = await invokeIdentifyFood<{ items?: RawPlateItem[]; note_applied?: unknown; error?: string }>(body)
   if (error) throw new Error(`Photo service unreachable: ${error.message}`)
   if (data?.error) throw new Error(`Photo service error: ${data.error}`)
   const result = parsePlateResponse(data)
@@ -75,8 +75,8 @@ export async function analysePlateViaCloud(photo: Blob, note: string): Promise<P
  * surfaces here as a thrown error and the UI says so without changing anything.
  */
 export async function fixViaCloud(text: string, items: Array<{ name: string; grams: number }>): Promise<CloudFixOp[]> {
-  const { data, error } = await supabase.functions.invoke<{ fix?: { ops?: CloudFixOp[] }; error?: string }>('identify-food', {
-    body: { fix: { text: text.trim().slice(0, 300), items: items.slice(0, 12).map((i) => ({ name: i.name.slice(0, 80), grams: i.grams })) } },
+  const { data, error } = await invokeIdentifyFood<{ fix?: { ops?: CloudFixOp[] }; error?: string }>({
+    fix: { text: text.trim().slice(0, 300), items: items.slice(0, 12).map((i) => ({ name: i.name.slice(0, 80), grams: i.grams })) },
   })
   if (error) throw new Error(`Fix service unreachable: ${error.message}`)
   if (data?.error) throw new Error(`Fix service error: ${data.error}`)

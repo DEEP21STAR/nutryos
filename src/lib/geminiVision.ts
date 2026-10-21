@@ -6,7 +6,7 @@
  * device-specific like WebGPU, so this is the reliable fallback when Ollama's unreachable,
  * ahead of the on-device path in the chain (see App.tsx's handleCapture).
  */
-import { supabase } from '@/lib/supabase'
+import { invokeIdentifyFood } from '@/lib/cloudAi'
 import type { IdentifiedItem, ConversationTurn, TextParseResult } from '@/lib/ollamaVision'
 
 function blobToBase64(blob: Blob): Promise<string> {
@@ -33,10 +33,7 @@ export async function identifyFoodViaGemini(photo: Blob): Promise<IdentifiedItem
   const imageBase64 = await blobToBase64(photo)
   const mimeType = photo.type || 'image/jpeg'
 
-  const { data, error } = await supabase.functions.invoke<{ items?: RawGeminiItem[]; error?: string }>(
-    'identify-food',
-    { body: { imageBase64, mimeType } },
-  )
+  const { data, error } = await invokeIdentifyFood<{ items?: RawGeminiItem[]; error?: string }>({ imageBase64, mimeType })
 
   if (error) {
     throw new Error(`Shared vision service unreachable: ${error.message}`)
@@ -63,9 +60,9 @@ export async function identifyFoodViaGemini(photo: Blob): Promise<IdentifiedItem
 export async function parseFoodTextViaGemini(
   conversation: ConversationTurn[],
 ): Promise<{ result: TextParseResult; endpointUsed: string }> {
-  const { data, error } = await supabase.functions.invoke<
+  const { data, error } = await invokeIdentifyFood<
     { type?: string; question?: string; items?: { name: string; estimated_grams: number }[]; error?: string }
-  >('identify-food', { body: { conversation } })
+  >({ conversation })
 
   if (error) {
     throw new Error(`Shared text-parsing service unreachable: ${error.message}`)

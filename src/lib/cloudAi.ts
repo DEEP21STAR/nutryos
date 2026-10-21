@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase'
 const OPT_IN_KEY = 'nutryos.cloudAiOptIn.v1'
 
 export function getCloudAiOptIn(): boolean {
+  if (isPrivateMode()) return false
   try {
     return localStorage.getItem(OPT_IN_KEY) === 'true'
   } catch {
@@ -21,6 +22,74 @@ export function setCloudAiOptIn(value: boolean): void {
   } catch {
     /* storage blocked: the opt-in simply doesn't persist */
   }
+}
+
+const PRIVATE_MODE_KEY = 'nutryos.privateMode.v1'
+const AI_USAGE_KEY = 'nutryos.aiUsage.v1'
+/** Cloud AI calls allowed per device per local day (the Gemini free tier is shared, so a cap protects everyone's quota). */
+export const AI_DAILY_CAP = 40
+
+/** Private mode: no cloud AI at all, even "Allow once". On-device voice, tables and My Foods keep working. */
+export function isPrivateMode(): boolean {
+  try {
+    return localStorage.getItem(PRIVATE_MODE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function setPrivateMode(value: boolean): void {
+  try {
+    localStorage.setItem(PRIVATE_MODE_KEY, value ? 'true' : 'false')
+  } catch {
+    /* storage blocked: private mode simply doesn't persist */
+  }
+}
+
+const todayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`
+
+export function aiCallsToday(): number {
+  try {
+    const raw = JSON.parse(localStorage.getItem(AI_USAGE_KEY) ?? 'null') as { day?: string; n?: number } | null
+    return raw?.day === todayKey() ? Math.max(0, Number(raw.n) || 0) : 0
+  } catch {
+    return 0
+  }
+}
+
+function countAiCall(): void {
+  try {
+    localStorage.setItem(AI_USAGE_KEY, JSON.stringify({ day: todayKey(), n: aiCallsToday() + 1 }))
+  } catch {
+    /* storage blocked: the cap just can't count on this device */
+  }
+}
+
+/** Thrown instead of calling the cloud; the message is written for the user. */
+export class AiBlockedError extends Error {
+  reason: 'private' | 'cap' | 'body'
+  constructor(reason: 'private' | 'cap' | 'body', message: string) {
+    super(message)
+    this.reason = reason
+  }
+}
+
+/** The only fields the app may send to the edge function: food text, a photo, and portion words. Nothing about the person. */
+const ALLOWED_BODY_KEYS = new Set(['imageBase64', 'mimeType', 'split', 'note', 'conversation', 'estimate', 'label', 'fix'])
+
+/**
+ * Every cloud AI request goes through here (photo, text, estimate, label, fix). It refuses in
+ * private mode, refuses past the daily cap, and refuses any body carrying a field outside the
+ * allow-list, so email/weight/DOB/goals cannot be attached by accident.
+ */
+export async function invokeIdentifyFood<T>(body: Record<string, unknown>) {
+  if (isPrivateMode()) throw new AiBlockedError('private', 'Private mode is on, so nothing is sent to the cloud. Turn it off in Settings to use AI, or enter the numbers yourself.')
+  const extra = Object.keys(body).filter((k) => !ALLOWED_BODY_KEYS.has(k))
+  if (extra.length > 0) throw new AiBlockedError('body', `Blocked: request carried a field NUTRYOS does not send (${extra.join(', ')}).`)
+  if (aiCallsToday() >= AI_DAILY_CAP)
+    throw new AiBlockedError('cap', `You've used today's ${AI_DAILY_CAP} cloud AI estimates. Logging still works from your foods and the NZ/AU table, and AI comes back at midnight.`)
+  countAiCall()
+  return supabase.functions.invoke<T>('identify-food', { body })
 }
 
 export interface AiEstimate {
@@ -48,8 +117,8 @@ interface RawEstimate {
  * "couldn't", so it can't sneak a silent zero back in).
  */
 export async function estimateMacrosViaCloud(items: Array<{ name: string; grams: number }>): Promise<Array<AiEstimate | null>> {
-  const { data, error } = await supabase.functions.invoke<{ items?: RawEstimate[]; error?: string }>('identify-food', {
-    body: { estimate: items.map((i) => ({ name: i.name, grams: i.grams })) },
+  const { data, error } = await invokeIdentifyFood<{ items?: RawEstimate[]; error?: string }>({
+    estimate: items.map((i) => ({ name: i.name, grams: i.grams })),
   })
   if (error) throw new Error(`AI estimate service unreachable: ${error.message}`)
   if (data?.error) throw new Error(`AI estimate service error: ${data.error}`)
@@ -136,8 +205,8 @@ export async function readLabelViaCloud(photo: Blob): Promise<LabelReading | nul
     r.onerror = () => reject(r.error)
     r.readAsDataURL(photo)
   })
-  const { data, error } = await supabase.functions.invoke<{ label?: RawLabel; error?: string }>('identify-food', {
-    body: { label: { imageBase64, mimeType: photo.type || 'image/jpeg' } },
+  const { data, error } = await invokeIdentifyFood<{ label?: RawLabel; error?: string }>({
+    label: { imageBase64, mimeType: photo.type || 'image/jpeg' },
   })
   if (error) throw new Error(`Label reading unavailable: ${error.message}`)
   if (data?.error) throw new Error(`Label reading unavailable: ${data.error}`)

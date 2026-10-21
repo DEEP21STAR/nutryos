@@ -138,6 +138,9 @@ interface ConversationTurn {
   content: string;
 }
 
+const GEMINI_ATTEMPT_TIMEOUT_MS = 15_000;
+const GEMINI_TOTAL_BUDGET_MS = 30_000;
+
 /** Shared by both the photo and text paths — Gemini returns a genuine 503 "high demand" often
  * enough that a bare single attempt isn't good enough for a family app; this is Google's own
  * server load, not our request, so a short retry is the correct fix. 429 gets the same treatment. */
@@ -147,15 +150,28 @@ async function callGeminiWithRetry(
 ): Promise<{ res: Response | null; lastDetail: string }> {
   let res: Response | null = null;
   let lastDetail = "";
+  // A hung Gemini call must not hang the app: each attempt is capped, and the whole call has a
+  // budget (a timed-out attempt is retried only while budget remains).
+  const budgetEnd = Date.now() + GEMINI_TOTAL_BUDGET_MS;
   for (let attempt = 0; attempt < 3; attempt++) {
-    res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-        body: JSON.stringify(body),
-      },
-    );
+    const left = budgetEnd - Date.now();
+    if (left < 2000) break;
+    try {
+      res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, left)),
+        },
+      );
+    } catch (err) {
+      res = null;
+      lastDetail = err instanceof Error && err.name === "TimeoutError" ? "Gemini timed out" : String(err);
+      await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+      continue;
+    }
     if (res.ok) break;
     if (res.status !== 503 && res.status !== 429) break;
     lastDetail = await res.text();
@@ -198,7 +214,7 @@ Deno.serve(async (req: Request) => {
         })),
         generationConfig: { temperature: 0.2, maxOutputTokens: 512, responseMimeType: "application/json" },
       });
-      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed" }, 502);
+      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
       if (!geminiRes.ok) {
         const detail = geminiRes.status === 503 || geminiRes.status === 429 ? lastDetail : await geminiRes.text();
         return jsonResponse({ error: `Gemini API error (${geminiRes.status}) after retries: ${detail.slice(0, 300)}` }, 502);
@@ -234,7 +250,7 @@ Deno.serve(async (req: Request) => {
         contents: [{ role: "user", parts: [{ text: JSON.stringify({ items }) }] }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: "application/json" },
       });
-      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed" }, 502);
+      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
       if (!geminiRes.ok) {
         const detail = geminiRes.status === 503 || geminiRes.status === 429 ? lastDetail : await geminiRes.text();
         return jsonResponse({ error: `Gemini API error (${geminiRes.status}) after retries: ${detail.slice(0, 300)}` }, 502);
@@ -270,7 +286,7 @@ Deno.serve(async (req: Request) => {
         contents: [{ role: "user", parts: [{ text: "Read this nutrition information panel." }, { inlineData: { mimeType: labelMime, data: labelImg } }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 1024, responseMimeType: "application/json" },
       });
-      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed" }, 502);
+      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
       if (!geminiRes.ok) {
         const detail = geminiRes.status === 503 || geminiRes.status === 429 ? lastDetail : await geminiRes.text();
         return jsonResponse({ error: `Gemini API error (${geminiRes.status}) after retries: ${detail.slice(0, 300)}` }, 502);
@@ -293,7 +309,7 @@ Deno.serve(async (req: Request) => {
         contents: [{ role: "user", parts: [{ text: JSON.stringify({ text: text.trim(), items: list }) }] }],
         generationConfig: { temperature: 0, maxOutputTokens: 512, responseMimeType: "application/json" },
       });
-      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed" }, 502);
+      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
       if (!geminiRes.ok) {
         const detail = geminiRes.status === 503 || geminiRes.status === 429 ? lastDetail : await geminiRes.text();
         return jsonResponse({ error: `Gemini API error (${geminiRes.status}) after retries: ${detail.slice(0, 300)}` }, 502);
@@ -337,7 +353,7 @@ Deno.serve(async (req: Request) => {
         contents: [{ role: "user", parts }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 1536, responseMimeType: "application/json" },
       });
-      if (!splitRes) return jsonResponse({ error: "Gemini API call never completed" }, 502);
+      if (!splitRes) return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
       if (!splitRes.ok) {
         const detail = splitRes.status === 503 || splitRes.status === 429 ? splitDetail : await splitRes.text();
         return jsonResponse({ error: `Gemini API error (${splitRes.status}) after retries: ${detail.slice(0, 300)}` }, 502);
@@ -362,7 +378,7 @@ Deno.serve(async (req: Request) => {
       generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: "application/json" },
     });
     if (!geminiRes) {
-      return jsonResponse({ error: "Gemini API call never completed" }, 502);
+      return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
     }
     if (!geminiRes.ok) {
       const detail = geminiRes.status === 503 || geminiRes.status === 429 ? lastDetail : await geminiRes.text();
