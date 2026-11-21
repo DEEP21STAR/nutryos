@@ -9,6 +9,7 @@ import { isAnonymousAccount, isGoogleLinked, linkGoogleAccount } from '@/lib/acc
 import { downloadJson, exportUserData } from '@/lib/dataExport'
 import { LegalPage } from '@/components/LegalPage'
 import { AI_DAILY_CAP, aiCallsToday, getCloudAiOptIn, isPrivateMode, setCloudAiOptIn, setPrivateMode } from '@/lib/cloudAi'
+import { getPhotoPortionMode, setPhotoPortionMode, type PhotoPortionMode } from '@/lib/portionMode'
 import { getOllamaUrl, setOllamaUrl } from '@/lib/ollamaVision'
 
 const PREMIUM_FEATURES = [
@@ -69,6 +70,7 @@ export function SettingsPanel({
   const [exportingData, setExportingData] = useState(false)
   const [cloudAi, setCloudAi] = useState(getCloudAiOptIn)
   const [privateMode, setPrivateModeState] = useState(isPrivateMode)
+  const [portionMode, setPortionModeState] = useState<PhotoPortionMode>(getPhotoPortionMode)
   const [ollamaUrl, setOllamaUrlState] = useState(getOllamaUrl)
 
   useEffect(() => {
@@ -315,6 +317,32 @@ export function SettingsPanel({
               </button>
             </>
           )}
+        </section>
+
+        <section className="glass-card flex flex-col gap-3 p-4">
+          <h3 className="text-body font-semibold">Photo portions (experimental)</h3>
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-body text-text-secondary">Judge portions by size, not by grams</span>
+            <input
+              type="checkbox"
+              role="switch"
+              data-testid="portion-size-switch"
+              checked={portionMode === 'size'}
+              onChange={(e) => {
+                const mode: PhotoPortionMode = e.target.checked ? 'size' : 'grams'
+                setPhotoPortionMode(mode)
+                setPortionModeState(mode)
+                flashToast(mode === 'size' ? 'Photo portions: by size (experimental)' : 'Photo portions: grams')
+              }}
+              className="h-5 w-5 accent-accent-ai"
+            />
+          </label>
+          <p className="text-caption text-text-tertiary">
+            Off by default. When on, the AI that looks at your photo (the Ollama one you set up here) only says what each food is,
+            how many pieces and small, medium or large, and NUTRYOS works out the weight from its NZ/AU food table. This avoids a
+            small AI inventing numbers, but it is not yet shown to be more accurate, so you can switch back at any time. It does
+            not change the cloud or on-device photo paths.
+          </p>
         </section>
 
         <section className="glass-card flex flex-col gap-3 p-4">

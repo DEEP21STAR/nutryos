@@ -43,6 +43,9 @@ export interface IdentifiedItem {
   estimatedGrams: number
 }
 
+import { getPhotoPortionMode, SIZE_PROMPT, sizeToGrams } from '@/lib/portionMode'
+import { matchCuratedFood } from '@/lib/curatedFoods'
+
 const MODEL = 'qwen2.5vl:3b'
 
 /**
@@ -135,6 +138,8 @@ export async function identifyFoodViaOllama(
 ): Promise<{ items: IdentifiedItem[]; endpointUsed: string }> {
   const base64 = await fileToBase64(photo)
   const errors: string[] = []
+  // experimental setting: ask for count x size instead of grams (see lib/portionMode.ts)
+  const sizeMode = getPhotoPortionMode() === 'size'
 
   for (const base of candidateUrls()) {
     const controller = new AbortController()
@@ -147,7 +152,7 @@ export async function identifyFoodViaOllama(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: MODEL,
-          prompt: PROMPT,
+          prompt: sizeMode ? SIZE_PROMPT : PROMPT,
           images: [base64],
           stream: false,
           format: 'json',
@@ -160,11 +165,18 @@ export async function identifyFoodViaOllama(
         continue
       }
       const data = (await res.json()) as OllamaGenerateResponse
-      const parsed = JSON.parse(data.response) as { items?: Array<{ name: string; estimated_grams: number }> }
-      const items = (parsed.items ?? []).map((it) => ({
-        name: it.name,
-        estimatedGrams: it.estimated_grams,
-      }))
+      const parsed = JSON.parse(data.response) as { items?: Array<{ name: string; estimated_grams?: number; count?: number; size?: string }> }
+      const items: IdentifiedItem[] = []
+      for (const it of parsed.items ?? []) {
+        if (!it || typeof it.name !== 'string' || !it.name.trim()) continue
+        if (sizeMode) {
+          const serving = (await matchCuratedFood(it.name))?.item.serving.grams ?? null
+          // unknown food: 0 grams is not a usable weight, so the normal lookup picks its own serving size
+          items.push({ name: it.name, estimatedGrams: sizeToGrams(it.name, it.count, it.size, serving) ?? 0 })
+        } else {
+          items.push({ name: it.name, estimatedGrams: it.estimated_grams as number })
+        }
+      }
       if (items.length === 0) {
         errors.push(`${base}: model returned zero items`)
         continue

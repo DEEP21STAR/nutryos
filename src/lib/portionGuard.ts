@@ -84,3 +84,9 @@ export function kcalRange(totalKcal: number): { low: number; high: number } | nu
 export function bigMealNote(totalKcal: number): string | null {
   return Number.isFinite(totalKcal) && totalKcal > 2000 ? `This meal adds up to ${Math.round(totalKcal)} kcal, which is a lot for one sitting. Check the portions.` : null
 }
+
+/** A typical single-portion weight for a food class: the geometric middle of its range, or null for an unknown food. */
+export function typicalGramsFor(name: string): number | null {
+  const r = typicalRange(name)
+  return r ? Math.round(Math.sqrt(r.typical[0] * r.typical[1])) : null
+}
