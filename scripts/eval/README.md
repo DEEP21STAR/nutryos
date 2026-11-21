@@ -9,9 +9,9 @@ Answers one question with numbers: **when the app is shown a photo of a meal, ho
 
 ## Run it
 ```
-node scripts/eval/run_eval.mjs                      # old vs new prompt, scored against your weights
+node scripts/eval/run_eval.mjs                      # old (the app's current prompt) vs anchorfree vs size, scored against your weights
 node scripts/eval/run_eval.mjs --runs 3             # repeat each answer 3 times to see the run-to-run spread
-node scripts/eval/run_eval.mjs --prompt new         # only the current prompt
+node scripts/eval/run_eval.mjs --variants old,size,plate-ref,anchorfree,fewshot   # any prompts in prompts/ (first line '#mode: size' = count x size answers)
 node scripts/eval/run_eval.mjs --manifest scripts/eval/meals/fixtures.manifest.json --no-truth   # prompt comparison on stock photos (NOT an accuracy result)
 ```
 Needs Ollama running locally with `qwen2.5vl:3b` (the model the app's local path uses) and `ffmpeg`. Reports land in `scripts/eval/out/` (not committed).
@@ -26,4 +26,4 @@ Needs Ollama running locally with `qwen2.5vl:3b` (the model the app's local path
 - It measures the **local Ollama path**. The cloud (Gemini) path and the on-device path are not tested here.
 - A handful of meals cannot separate a small improvement from luck. Use `--runs 3` and 30 meals before believing a difference of a few percent.
 - Your photos stay on your machine: `meals/manifest.json`, `meals/photos/` and `out/` are git-ignored.
-- `prompts/old.txt` is the prompt before the plate/fork/hand change; `prompts/new.txt` is the current one.
+- `prompts/old.txt` is the app's current local prompt. The others are candidates: `plate-ref` (the plate/fork/hand + example-weights wording that was tried and reverted: it did not beat `old` on the diagnostics), `anchorfree` (old + a one-line plate hint), `fewshot` (example weights; worst), `size` (asks for count and small/medium/large only and turns that into grams from the food table).

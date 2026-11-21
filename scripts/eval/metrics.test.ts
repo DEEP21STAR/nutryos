@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain JS module shared with the eval runner
 import { matchItems, nameSim, scoreMeal, summarize, tokens } from './metrics.mjs'
+// @ts-expect-error plain JS module
+import { typicalRange as evalRange } from './plausibility.mjs'
+import { typicalRange as appRange } from '../../src/lib/portionGuard'
 
 const table: Record<string, number> = { rice: 130, chicken: 165, egg: 143, peas: 81 }
 const kcalFn = (name: string, g: number, override?: number) => {
@@ -79,5 +82,13 @@ describe('summarize', () => {
     expect(s.kcalMAPE).toBe(25)
     expect(s.kcalBias).toBe(-15)
     expect(s.kcalWithin20).toBe(50)
+  })
+})
+
+describe('plausibility table parity with the app', () => {
+  it('gives the same range as src/lib/portionGuard.ts for a spread of food names', () => {
+    for (const n of ['banana', 'fried egg', 'white rice cooked', 'olive oil', 'chicken breast', 'caesar salad', 'tomato sauce', 'cheese slice', 'sausage', 'toast', 'apple pie', 'spaceship', 'flat white coffee', 'cheeseburger', 'beef curry', 'greek yoghurt', 'hot chips', 'blueberry muffin', 'baked beans', 'bacon']) {
+      expect(evalRange(n)).toEqual(appRange(n)?.typical ?? null)
+    }
   })
 })

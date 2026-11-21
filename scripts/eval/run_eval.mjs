@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Weighed-meal accuracy test for NUTRYOS photo logging.
-//   node scripts/eval/run_eval.mjs [--manifest FILE] [--prompt old|new|both] [--runs N]
+//   node scripts/eval/run_eval.mjs [--manifest FILE] [--variants old,anchorfree,size,... | --prompt NAME] [--labels FILE] [--runs N]
 //        [--model qwen2.5vl:3b] [--url http://localhost:11434] [--max-side 640] [--out DIR] [--no-truth]
 // Sends each meal photo to the local Ollama vision model with the chosen prompt(s), scores the answer against
 // what was actually weighed (manifest "items"), and writes a Markdown + JSON report to scripts/eval/out/.
@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nameSim, scoreMeal, summarize } from './metrics.mjs'
+import { plausible, typicalGrams } from './plausibility.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
@@ -20,6 +21,8 @@ const flag = (k) => args.includes(`--${k}`)
 
 const MANIFEST = resolve(opt('manifest', join(HERE, 'meals', 'manifest.json')))
 const WHICH = opt('prompt', 'both')
+const VARIANTS = opt('variants', '')   // e.g. old,new,size,anchorfree,fewshot (files in prompts/)
+const LABELS = opt('labels', '')       // JSON of foods visible per photo (names only), for a recall check without weights
 const RUNS = Math.max(1, Number(opt('runs', '1')))
 const MODEL = opt('model', 'qwen2.5vl:3b')
 const URL_BASE = opt('url', 'http://localhost:11434')
@@ -30,7 +33,12 @@ const OUT = resolve(opt('out', join(HERE, 'out')))
 const OPTIONS = { temperature: 0.1, repeat_penalty: 1.3, repeat_last_n: 256, num_predict: 300 }
 
 const PROMPTS = {}
-for (const k of WHICH === 'both' ? ['old', 'new'] : [WHICH]) PROMPTS[k] = readFileSync(join(HERE, 'prompts', `${k}.txt`), 'utf8').trim()
+for (const k of VARIANTS ? VARIANTS.split(',') : WHICH === 'both' ? ['old', 'anchorfree', 'size'] : [WHICH]) {
+  let text = readFileSync(join(HERE, 'prompts', `${k}.txt`), 'utf8').trim(), mode = 'grams'
+  const m = text.match(/^#mode:\s*(\w+)\s*\n/)
+  if (m) { mode = m[1]; text = text.slice(m[0].length).trim() }
+  PROMPTS[k] = { text, mode }
+}
 
 // food table for kcal: the app's own curated NZ/AU table
 const FOODS = JSON.parse(readFileSync(join(HERE, '..', '..', 'src', 'data', 'curatedFoods.json'), 'utf8')).foods
@@ -51,7 +59,21 @@ function resized(photoPath) {
   return readFileSync(out).toString('base64')
 }
 
-async function ask(b64, prompt) {
+const SIZE_FACTOR = { small: 0.7, medium: 1, large: 1.4 }
+const servingOf = (name) => {   // the food table's serving size, if the food is in it
+  let best = null, bestSim = 0
+  for (const f of FOODS) for (const alias of [f.name, ...(f.aliases || [])]) { const s = nameSim(name, alias); if (s > bestSim) { bestSim = s; best = f } }
+  return best && bestSim >= 0.6 ? best.serving.grams : null
+}
+/** count x size answer -> grams: count x (food table serving, else the class's typical portion) x size factor; null when the food is unknown. */
+function sizeToGrams(name, count, size) {
+  const base = servingOf(name) ?? typicalGrams(name)
+  const n = Number.isFinite(Number(count)) && Number(count) > 0 ? Math.round(Number(count)) : 1
+  return base ? Math.round(base * n * (SIZE_FACTOR[String(size).toLowerCase()] ?? 1)) : null
+}
+
+async function ask(b64, p) {
+  const prompt = p.text
   const t0 = Date.now()
   const res = await fetch(`${URL_BASE}/api/generate`, {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(300_000),
@@ -60,7 +82,9 @@ async function ask(b64, prompt) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const data = await res.json()
   const parsed = JSON.parse(data.response)
-  const items = (parsed.items || []).map((i) => ({ name: String(i.name || ''), grams: Number(i.estimated_grams) })).filter((i) => i.name && Number.isFinite(i.grams) && i.grams > 0)
+  const items = p.mode === 'size'
+    ? (parsed.items || []).map((i) => ({ name: String(i.name || ''), grams: sizeToGrams(String(i.name || ''), i.count, i.size), count: i.count, size: i.size })).filter((i) => i.name)
+    : (parsed.items || []).map((i) => ({ name: String(i.name || ''), grams: Number(i.estimated_grams) })).filter((i) => i.name && Number.isFinite(i.grams) && i.grams > 0)
   return { items, seconds: Math.round((Date.now() - t0) / 1000) }
 }
 
@@ -99,10 +123,37 @@ if (!haveTruth) {
     L.push(`## ${m.id}`, '')
     for (const pk of Object.keys(PROMPTS)) {
       const runs = raw.filter((x) => x.meal === m.id && x.prompt === pk)
-      for (const x of runs) L.push(`- **${pk}** run ${x.run}: ${x.error ? `FAILED (${x.error})` : x.items.map((i) => `${i.name} ${Math.round(i.grams)} g`).join(', ') || '(no items)'}${x.seconds ? ` (${x.seconds}s)` : ''}`)
+      for (const x of runs) L.push(`- **${pk}** run ${x.run}: ${x.error ? `FAILED (${x.error})` : x.items.map((i) => `${i.name} ${i.grams === null ? '(app uses the food table serving)' : Math.round(i.grams) + ' g'}${i.count !== undefined ? ` [${i.count} x ${i.size}]` : ''}`).join(', ') || '(no items)'}${x.seconds ? ` (${x.seconds}s)` : ''}`)
     }
     L.push('')
   }
+  // diagnostics that need no weights: do the answers look degenerate, believable, stable, and do they find the foods that are there?
+  const labels = LABELS ? JSON.parse(readFileSync(resolve(LABELS), 'utf8')) : null
+  L.push('## Diagnostics (no weighed truth: these catch bad behaviour, they do not measure accuracy)', '', '| Prompt | Items per photo | Weights seen | Anchor values* | Believable weights** | Foods found*** | Run-to-run spread**** |', '|---|---|---|---|---|---|---|')
+  for (const pk of Object.keys(PROMPTS)) {
+    const ok = raw.filter((x) => x.prompt === pk && !x.error)
+    const all = ok.flatMap((x) => x.items.map((i) => ({ ...i, meal: x.meal })))
+    const withG = all.filter((i) => Number.isFinite(i.grams))
+    const perValue = new Map()
+    for (const i of withG) { const k = Math.round(i.grams); (perValue.get(k) ?? perValue.set(k, new Set()).get(k)).add(i.meal) }
+    const anchorVals = [...perValue.entries()].filter(([, ms]) => ms.size >= 3).map(([v]) => v)
+    const anchorShare = withG.length ? withG.filter((i) => anchorVals.includes(Math.round(i.grams))).length / withG.length : 0
+    const judged = withG.map((i) => plausible(i.name, i.grams)).filter((v) => v !== null)
+    let found = 'n/a'
+    if (labels) { let hit = 0, tot = 0; for (const m of meals) { for (const lab of labels[m.id] || []) { tot++; if (ok.filter((x) => x.meal === m.id).some((x) => x.items.some((i) => nameSim(lab, i.name) >= 0.5))) hit++ } } found = tot ? `${Math.round((hit / tot) * 100)}% (${hit}/${tot})` : 'n/a' }
+    const cvs = []
+    for (const m of meals) {
+      const runs = ok.filter((x) => x.meal === m.id)
+      if (runs.length < 2) continue
+      for (const i of runs[0].items.filter((q) => Number.isFinite(q.grams))) {
+        const vals = runs.map((x) => x.items.find((q) => Number.isFinite(q.grams) && nameSim(i.name, q.name) >= 0.5)?.grams).filter((v) => v !== undefined)
+        if (vals.length >= 2) { const mu = vals.reduce((a, b) => a + b, 0) / vals.length; if (mu > 0) cvs.push((Math.sqrt(vals.reduce((a, b) => a + (b - mu) ** 2, 0) / vals.length) / mu) * 100) }
+      }
+    }
+    const uniq = new Set(withG.map((i) => Math.round(i.grams))).size
+    L.push(`| ${pk} | ${(ok.reduce((a, x) => a + x.items.length, 0) / Math.max(1, meals.length * (ok.length / meals.length || 1))).toFixed(1)} | ${withG.length ? `${uniq} different of ${withG.length}` : 'none (grams come from the food table)'} | ${withG.length ? Math.round(anchorShare * 100) + '%' : 'n/a'} | ${judged.length ? Math.round((judged.filter(Boolean).length / judged.length) * 100) + '% of ' + judged.length : 'n/a'} | ${found} | ${cvs.length ? Math.round(cvs.reduce((a, b) => a + b, 0) / cvs.length) + '%' : 'n/a'} |`)
+  }
+  L.push('', '*Anchor values: share of weights that are one number repeated across 3 or more different photos (a sign the model is not judging the picture). **Believable: inside the typical single-portion range for that food class (the same ranges the app uses). ***Foods found: of the foods I could see in each stock photo (names only in meals/fixtures.labels.json), how many the prompt named at least once. ****Spread: average coefficient of variation of the same food\'s weight across runs (lower = steadier).', '')
 } else {
   const perPrompt = {}
   for (const pk of Object.keys(PROMPTS)) {

@@ -1,0 +1,10 @@
+{
+  "_comment": "Names of the foods I (Claude) can SEE in each stock photo. Names only, no weights: this is for checking which foods a prompt finds, not for accuracy of grams.",
+  "01-full-english-breakfast": ["fried egg", "bacon", "sausage", "baked beans", "tomato", "toast", "black pudding", "mushroom"],
+  "02-chicken-fried-rice-peas": ["chicken breast", "rice", "peas"],
+  "03-meatloaf-plate": ["meatloaf"],
+  "04-rice-and-chicken-lunch": ["rice", "chicken", "avocado"],
+  "05-american-chop-suey": ["macaroni pasta", "ground beef", "tomato"],
+  "06-egg-sandwich-salad": ["egg sandwich burger bun", "salad rocket"],
+  "07-single-banana": ["banana"]
+}

@@ -53,6 +53,10 @@
 //      identifiers of the user.
 const GEMINI_MODEL = "gemini-flash-lite-latest";
 
+// EXPERIMENTAL WORDING (plate / fork / hand references, per-piece weights): NOT tested on real weighed meals. The same wording
+// made the small local vision model repeat one number for different foods (scripts/eval, 2026-11-21). Do NOT deploy this
+// function until `node scripts/eval/run_eval.mjs` on weighed meals shows it is not worse than the old prompt
+// (scripts/eval/prompts/old.txt, with the added sentences removed).
 const VISION_PROMPT =
   "Identify the distinct food items visible in this photo. List each DISTINCT item only ONCE. " +
   "Maximum 6 items total. Respond ONLY with valid JSON, no markdown, no commentary, in this exact " +
