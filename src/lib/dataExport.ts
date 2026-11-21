@@ -3,6 +3,9 @@ import { fetchGoals } from '@/lib/goalsRepo'
 import { listWeightLogsSince, WeightTableMissingError } from '@/lib/weightRepo'
 import { listProgressPhotos } from '@/lib/progressPhotosRepo'
 import { sumMacros } from '@/lib/types'
+import { loadSessions } from '@/lib/strength'
+import { loadMeasurements } from '@/lib/bodyTrends'
+import { loadLocalWeights } from '@/lib/weightLocal'
 
 /** Effectively "all-time" without needing a separate unbounded-range query function. */
 const EPOCH = new Date(0).toISOString()
@@ -40,6 +43,10 @@ export async function exportUserData(userId: string, displayName: string | null)
     })),
     weightLogs: weightLogs.map((w) => ({ loggedAt: w.loggedAt, weightKg: w.weightKg })),
     progressPhotos: photos.map((p) => ({ takenAt: p.takenAt, weightKg: p.weightKg, note: p.note })),
+    // strength sessions live on this device only (lib/strength.ts), so the backup is how they travel
+    strengthSessions: loadSessions(userId),
+    bodyMeasurements: loadMeasurements(userId),
+    deviceWeightLogs: loadLocalWeights(userId).map((w) => ({ loggedAt: w.loggedAt, weightKg: w.weightKg })),
   }
 }
 

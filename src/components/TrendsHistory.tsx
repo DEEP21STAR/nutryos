@@ -18,6 +18,8 @@ import type { Goals, Meal } from '@/lib/types'
 import { lastNDaysCalorieTotals, type DayVsGoal } from '@/lib/stats'
 import { listMealsSince } from '@/lib/mealsRepo'
 import { insertWeightLog, listWeightLogsSince, WeightTableMissingError, type WeightLog } from '@/lib/weightRepo'
+import { BodyMeasurements, WeightSummaryTiles } from '@/components/BodyTrends'
+import { addLocalWeight, localWeightsSince, mergeWeights, validWeightKg } from '@/lib/weightLocal'
 import { cn } from '@/lib/utils'
 
 const HISTORY_DAYS = 7
@@ -45,7 +47,7 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
   const [showRecap, setShowRecap] = useState(false)
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [weightLogs, setWeightLogs] = useState<WeightLog[] | null>(null)
-  const [weightTableMissing, setWeightTableMissing] = useState(false)
+  const [weightLocalOnly, setWeightLocalOnly] = useState(false) // the database weight table is not set up: weights are kept on this device
   const [weightError, setWeightError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -60,11 +62,13 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
       .catch((err) => { if (!cancelled) setHistoryError(err instanceof Error ? err.message : 'Failed to load history.') })
 
     listWeightLogsSince(userId, since.toISOString())
-      .then((logs) => { if (!cancelled) setWeightLogs(logs) })
+      .then((logs) => { if (!cancelled) setWeightLogs(mergeWeights(logs, localWeightsSince(userId, since.toISOString()))) })
       .catch((err) => {
         if (cancelled) return
-        if (err instanceof WeightTableMissingError) setWeightTableMissing(true)
-        else setWeightError(err instanceof Error ? err.message : 'Failed to load weight history.')
+        if (err instanceof WeightTableMissingError) {
+          setWeightLocalOnly(true)
+          setWeightLogs(localWeightsSince(userId, since.toISOString()))
+        } else setWeightError(err instanceof Error ? err.message : 'Failed to load weight history.')
       })
 
     return () => { cancelled = true }
@@ -103,13 +107,12 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
 
       <div className="glass-card mt-3 p-3">
         <p className="mb-2 text-caption uppercase tracking-wide text-text-tertiary">Weight trend</p>
-        {weightTableMissing ? (
-          <p className="text-caption text-text-tertiary">
-            Weight logging isn't set up in the database yet — run{' '}
-            <code className="text-text-secondary">supabase/migrations/0003_weight_log.sql</code> in the Supabase SQL
-            Editor, then this card will let you log and chart your weight.
+        {weightLocalOnly && (
+          <p className="mb-2 text-caption text-text-tertiary">
+            Weights are kept on this device only for now (the database weight table is not set up). They are included in Export my data.
           </p>
-        ) : weightError ? (
+        )}
+        {weightError ? (
           <p className="text-caption text-accent-danger">{weightError}</p>
         ) : weightLogs === null ? (
           <p className="text-caption text-text-tertiary">Loading…</p>
@@ -120,6 +123,7 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
           />
         ) : (
           <>
+            <WeightSummaryTiles logs={weightLogs} />
             <WeightTrendChart data={weightLogs} />
             <WeightLogInline
               userId={userId}
@@ -128,6 +132,8 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
           </>
         )}
       </div>
+
+      <BodyMeasurements userId={userId} />
     </section>
   )
 }
@@ -255,8 +261,8 @@ function WeightLogForm({ userId, onLogged }: { userId: string | null; onLogged: 
 
   async function submit() {
     const kg = Number(value)
-    if (!userId || !Number.isFinite(kg) || kg <= 0) {
-      setError('Enter a real weight in kg.')
+    if (!userId || !validWeightKg(kg)) {
+      setError('Enter a weight between 20 and 400 kg.')
       return
     }
     setBusy(true)
@@ -266,7 +272,11 @@ function WeightLogForm({ userId, onLogged }: { userId: string | null; onLogged: 
       onLogged(log)
       setValue('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to log weight.')
+      if (err instanceof WeightTableMissingError) {
+        // no database table yet: keep the entry on this device instead of refusing it
+        const local = addLocalWeight(userId, kg)
+        if (local) { onLogged(local); setValue('') } else setError('Could not save: browser storage is full or blocked.')
+      } else setError(err instanceof Error ? err.message : 'Failed to log weight.')
     } finally {
       setBusy(false)
     }

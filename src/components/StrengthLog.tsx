@@ -1,0 +1,386 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Dumbbell, Trash2 } from 'lucide-react'
+import { hapticSuccess, hapticTap } from '@/lib/haptics'
+import {
+  addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet,
+  saveSessions, sessionMinutes, sessionSetCount, sessionVolume, suggestExercises, validSet, upNext,
+  loadRoutines, saveRoutines, routineFromSession, upsertRoutine,
+  type Routine, type StrengthSession,
+} from '@/lib/strength'
+
+const STRENGTH_COLOR = '#a78bfa'
+const REST_PRESETS = [60, 90, 120, 180]
+
+function kg(n: number): string {
+  return Number.isInteger(n) ? String(n) : n.toFixed(1)
+}
+
+function fmtDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+function fmtClock(sec: number): string {
+  const m = Math.floor(sec / 60)
+  return `${m}:${String(sec % 60).padStart(2, '0')}`
+}
+
+/**
+ * Strength log: sets x reps x weight, "last time" numbers while you train, personal records, a
+ * rest timer. Local-first (see lib/strength.ts): nothing is sent anywhere and no database change
+ * is needed. The in-progress session is saved after every change, so closing the app never loses it.
+ */
+export function StrengthLog({ userId }: { userId: string | null }) {
+  if (!userId) return null
+  // keyed by user so another account on the same device never inherits this one's sessions
+  return <StrengthLogInner key={userId} userId={userId} />
+}
+
+function StrengthLogInner({ userId }: { userId: string }) {
+  const [sessions, setSessions] = useState<StrengthSession[]>(() => loadSessions(userId))
+  const [routines, setRoutines] = useState<Routine[]>(() => loadRoutines(userId))
+  const [open, setOpen] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+
+  const commit = useCallback(
+    (next: StrengthSession[]) => {
+      setSessions(next)
+      setSaveFailed(!saveSessions(userId, next))
+    },
+    [userId],
+  )
+
+  const commitRoutines = (next: Routine[]) => {
+    setRoutines(next)
+    setSaveFailed(!saveRoutines(userId, next))
+  }
+  const active = sessions.find((s) => !s.endedAt) ?? null
+  const finished = sessions.filter((s) => s.endedAt).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+  const last = finished[0]
+
+  return (
+    <>
+      <div className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Dumbbell size={18} style={{ color: STRENGTH_COLOR, filter: `drop-shadow(0 0 5px ${STRENGTH_COLOR})` }} />
+            <span className="text-body font-semibold">Strength</span>
+          </div>
+          <span className="text-caption text-text-tertiary">
+            {last ? `${fmtDate(last.startedAt)} · ${sessionSetCount(last)} sets · ${Math.round(sessionVolume(last)).toLocaleString()} kg` : 'No sessions yet'}
+          </span>
+        </div>
+        {!active && routines.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Routines">
+            {routines.map((r) => (
+              <span key={r.id} className="flex items-center rounded-full border border-white/10 bg-bg-secondary">
+                <button
+                  onClick={() => {
+                    hapticTap()
+                    commit([...sessions, newSession(new Date(), r.exercises)])
+                    setOpen(true)
+                  }}
+                  className="px-2.5 py-1 text-caption text-text-secondary"
+                >
+                  Start: {r.name}
+                </button>
+                <button aria-label={`Delete routine ${r.name}`} onClick={() => commitRoutines(routines.filter((x) => x.id !== r.id))} className="pr-2 text-caption text-text-tertiary">×</button>
+              </span>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={() => {
+            hapticTap()
+            if (!active) commit([...sessions, newSession()])
+            setOpen(true)
+          }}
+          className="rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
+          style={{ borderColor: `${STRENGTH_COLOR}66`, backgroundColor: `${STRENGTH_COLOR}1a`, color: STRENGTH_COLOR }}
+        >
+          {active ? 'Resume session' : '+ Start a strength session'}
+        </button>
+      </div>
+
+      {open && (
+        <SessionSheet
+          sessions={sessions}
+          saveFailed={saveFailed}
+          onChange={commit}
+          onSaveRoutine={(r) => commitRoutines(upsertRoutine(routines, r))}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  )
+}
+
+function SessionSheet({
+  sessions, saveFailed, onChange, onSaveRoutine, onClose,
+}: {
+  sessions: StrengthSession[]
+  saveFailed: boolean
+  onChange: (next: StrengthSession[]) => void
+  onSaveRoutine: (r: Routine) => void
+  onClose: () => void
+}) {
+  const [routineName, setRoutineName] = useState('')
+  const [routineSaved, setRoutineSaved] = useState(false)
+  const session = sessions.find((s) => !s.endedAt)
+  const [exercise, setExercise] = useState('')
+  const [weight, setWeight] = useState('')
+  const [reps, setReps] = useState('')
+  const [restLen, setRestLen] = useState(90)
+  const [autoRest, setAutoRest] = useState(true)
+  const [restLeft, setRestLeft] = useState(0)
+  const [, setTick] = useState(0)
+  const [summary, setSummary] = useState<StrengthSession | null>(null)
+  const restTimer = useRef<number | null>(null)
+
+  // elapsed-time label refreshes every 30 s
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((n) => n + 1), 30000)
+    return () => window.clearInterval(t)
+  }, [])
+
+  const stopRest = useCallback(() => {
+    if (restTimer.current !== null) window.clearInterval(restTimer.current)
+    restTimer.current = null
+    setRestLeft(0)
+  }, [])
+
+  const startRest = useCallback((seconds: number) => {
+    if (restTimer.current !== null) window.clearInterval(restTimer.current)
+    setRestLeft(seconds)
+    restTimer.current = window.setInterval(() => {
+      setRestLeft((left) => {
+        if (left <= 1) {
+          if (restTimer.current !== null) window.clearInterval(restTimer.current)
+          restTimer.current = null
+          hapticSuccess()
+          return 0
+        }
+        return left - 1
+      })
+    }, 1000)
+  }, [])
+
+  useEffect(() => () => { if (restTimer.current !== null) window.clearInterval(restTimer.current) }, [])
+
+  const current = session?.exercises.find((e) => e.name.toLowerCase() === normName(exercise).toLowerCase())
+  const lastTime = useMemo(
+    () => (exercise.trim() ? lastTimeSets(sessions, exercise, session?.id) : null),
+    [sessions, exercise, session?.id],
+  )
+  const suggestions = useMemo(() => suggestExercises(exercise, sessions), [exercise, sessions])
+
+  const pickExercise = (name: string) => {
+    setExercise(name)
+    const prior = session?.exercises.find((e) => e.name.toLowerCase() === name.toLowerCase())?.sets.at(-1) ?? lastTimeSets(sessions, name, session?.id)?.at(-1)
+    setWeight(prior ? kg(prior.weightKg) : '')
+    setReps(prior ? String(prior.reps) : '')
+  }
+
+  const w = parseFloat(weight)
+  const r = parseInt(reps, 10)
+  const canAdd = !!session && normName(exercise) !== '' && validSet(w, r)
+
+  const update = (next: StrengthSession) => onChange(sessions.map((s) => (s.id === next.id ? next : s)))
+
+  const add = () => {
+    if (!session || !canAdd) return
+    hapticTap()
+    const name = canonicalName(exercise, sessions)
+    setExercise(name)
+    update(addSet(session, name, w, r))
+    if (autoRest) startRest(restLen)
+  }
+
+  const finish = () => {
+    if (!session) return
+    if (sessionSetCount(session) === 0) {
+      onChange(sessions.filter((s) => s.id !== session.id))
+      onClose()
+      return
+    }
+    stopRest()
+    const done = finishSession(session)
+    onChange(sessions.map((s) => (s.id === done.id ? done : s)))
+    setSummary(done)
+  }
+
+  const discard = () => {
+    if (!session) return
+    stopRest()
+    onChange(sessions.filter((s) => s.id !== session.id))
+    onClose()
+  }
+
+  if (summary) {
+    const prs = detectPRs(summary, sessions.map((s) => (s.id === summary.id ? summary : s)))
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col bg-bg-primary" role="dialog" aria-label="Session summary">
+        <div className="glass flex items-center justify-center px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3">
+          <h2 className="text-caption uppercase tracking-wide text-text-secondary">Session saved</h2>
+        </div>
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            <Stat label="Minutes" value={String(sessionMinutes(summary))} />
+            <Stat label="Sets" value={String(sessionSetCount(summary))} />
+            <Stat label="Volume kg" value={Math.round(sessionVolume(summary)).toLocaleString()} />
+          </div>
+          {prs.length > 0 ? (
+            <div className="rounded-xl border p-3" style={{ borderColor: `${STRENGTH_COLOR}66` }}>
+              <p className="mb-1 text-caption font-semibold" style={{ color: STRENGTH_COLOR }}>New personal records</p>
+              {prs.map((p, i) => (
+                <p key={i} className="text-caption text-text-secondary">{p.exercise}: {p.kind} {kg(p.value)} kg</p>
+              ))}
+              <p className="mt-1 text-caption text-text-tertiary">Estimated 1RM uses the Epley formula, so it is an estimate.</p>
+            </div>
+          ) : (
+            <p className="text-caption text-text-tertiary">No new records this time. Records need an earlier session of the same exercise to beat.</p>
+          )}
+          <div className="rounded-xl border border-white/10 p-3">
+            <label htmlFor="sl-rn" className="mb-1 block text-caption text-text-tertiary">Save this session's exercises as a routine</label>
+            <div className="flex gap-2">
+              <input id="sl-rn" value={routineName} maxLength={40} onChange={(e) => { setRoutineName(e.target.value); setRoutineSaved(false) }} placeholder="e.g. Push day"
+                className="flex-1 rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+              <button
+                disabled={!routineFromSession(summary, routineName)}
+                onClick={() => { const r = routineFromSession(summary, routineName); if (r) { onSaveRoutine(r); setRoutineSaved(true) } }}
+                className="rounded-lg px-3 py-2 text-body font-semibold disabled:opacity-40" style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
+                Save
+              </button>
+            </div>
+            {routineSaved && <p role="status" className="mt-1 text-caption text-text-tertiary">Routine saved. Start it from the Strength card next time.</p>}
+          </div>
+          <button onClick={onClose} className="rounded-xl border py-3 text-body font-semibold" style={{ borderColor: `${STRENGTH_COLOR}66`, color: STRENGTH_COLOR }}>
+            Done
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  if (!session) return null
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-bg-primary" role="dialog" aria-label="Strength session">
+      <div className="glass flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3">
+        <button onClick={onClose} className="text-caption text-text-tertiary">Close</button>
+        <h2 className="text-caption uppercase tracking-wide text-text-secondary">Strength · {sessionMinutes(session)} min</h2>
+        <button onClick={finish} className="text-caption font-semibold" style={{ color: STRENGTH_COLOR }}>Finish</button>
+      </div>
+
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {saveFailed && (
+          <p role="alert" className="rounded-lg border border-red-400/40 bg-red-400/10 p-2 text-caption text-red-300">
+            This session could not be saved: browser storage is full or blocked. Finishing may lose it.
+          </p>
+        )}
+
+        <div>
+          <label htmlFor="sl-ex" className="mb-1 block text-caption text-text-tertiary">Exercise</label>
+          <input
+            id="sl-ex"
+            value={exercise}
+            onChange={(e) => setExercise(e.target.value)}
+            placeholder="e.g. Bench press"
+            autoComplete="off"
+            className="w-full rounded-xl border border-white/10 bg-bg-secondary px-3 py-2.5 text-body"
+          />
+          {upNext(session).length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Up next">
+              <span className="text-caption text-text-tertiary">Up next:</span>
+              {upNext(session).map((n) => (
+                <button key={n} onClick={() => pickExercise(n)} className="rounded-full border px-2.5 py-1 text-caption" style={{ borderColor: `${STRENGTH_COLOR}66`, color: STRENGTH_COLOR }}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {suggestions.map((n) => (
+              <button key={n} onClick={() => pickExercise(n)} className="rounded-full border border-white/10 bg-bg-secondary px-2.5 py-1 text-caption text-text-secondary">
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {normName(exercise) !== '' && (
+          <div className="rounded-xl border border-white/10 bg-bg-secondary p-3">
+            <p className="mb-2 text-caption text-text-tertiary">
+              {lastTime ? `Last time: ${lastTime.map((s) => `${kg(s.weightKg)}×${s.reps}`).join(', ')}` : 'First time logging this exercise'}
+            </p>
+            <div className="flex items-end gap-2">
+              <div className="flex-1">
+                <label htmlFor="sl-w" className="mb-1 block text-caption text-text-tertiary">Weight (kg)</label>
+                <input id="sl-w" type="number" inputMode="decimal" min={0} step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+              </div>
+              <div className="flex-1">
+                <label htmlFor="sl-r" className="mb-1 block text-caption text-text-tertiary">Reps</label>
+                <input id="sl-r" type="number" inputMode="numeric" min={1} step="1" value={reps} onChange={(e) => setReps(e.target.value)}
+                  className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+              </div>
+              <button onClick={add} disabled={!canAdd} className="rounded-lg px-4 py-2 text-body font-semibold disabled:opacity-40"
+                style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
+                Add set
+              </button>
+            </div>
+            {!canAdd && (weight !== '' || reps !== '') && (
+              <p className="mt-1 text-caption text-text-tertiary">Weight 0 to 1000 kg (0 = bodyweight) and whole reps from 1 to 100.</p>
+            )}
+          </div>
+        )}
+
+        {session.exercises.map((e) => (
+          <div key={e.name} className="rounded-xl border border-white/10 p-3">
+            <button className="mb-1 text-left text-body font-semibold" onClick={() => pickExercise(e.name)}>{e.name}</button>
+            {e.sets.map((s, i) => (
+              <div key={i} className="flex items-center justify-between text-caption text-text-secondary">
+                <span>Set {i + 1}: {kg(s.weightKg)} kg × {s.reps}</span>
+                <button aria-label={`Delete set ${i + 1} of ${e.name}`} onClick={() => update(removeSet(session, e.name, i))} className="p-1 text-text-tertiary">
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ))}
+        {current === undefined && session.exercises.length === 0 && normName(exercise) === '' && (
+          <p className="text-caption text-text-tertiary">Pick or type an exercise to log your first set.</p>
+        )}
+
+        <div className="rounded-xl border border-white/10 p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-caption text-text-tertiary">Rest timer</span>
+            <span aria-live="off" className="text-body font-semibold" style={{ color: restLeft > 0 ? STRENGTH_COLOR : undefined }}>{restLeft > 0 ? fmtClock(restLeft) : 'Ready'}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {REST_PRESETS.map((n) => (
+              <button key={n} onClick={() => { setRestLen(n); startRest(n) }}
+                className={`rounded-full border px-2.5 py-1 text-caption ${restLen === n ? 'border-white/40 text-text-primary' : 'border-white/10 text-text-secondary'}`}>
+                {n < 120 ? `${n}s` : `${n / 60} min`}
+              </button>
+            ))}
+            {restLeft > 0 && <button onClick={stopRest} className="rounded-full border border-white/10 px-2.5 py-1 text-caption text-text-secondary">Stop</button>}
+            <label className="ml-auto flex items-center gap-1.5 text-caption text-text-tertiary">
+              <input type="checkbox" checked={autoRest} onChange={(e) => setAutoRest(e.target.checked)} /> Start after each set
+            </label>
+          </div>
+        </div>
+
+        <button onClick={discard} className="self-center py-2 text-caption text-text-tertiary underline">Discard this session</button>
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-bg-secondary p-3">
+      <p className="text-title font-semibold">{value}</p>
+      <p className="text-caption text-text-tertiary">{label}</p>
+    </div>
+  )
+}

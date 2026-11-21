@@ -10,6 +10,7 @@ import { applyEatingOutAdjustment, findRepeatVisitSuggestion } from '@/lib/eatin
 import { DAILY_VALUES, percentDV } from '@/lib/micronutrients'
 import { isPremiumUnlocked } from '@/lib/premium'
 import { badgeLabel, canLogMeal, itemNeedsNumbers, itemsNeedingNumbers } from '@/lib/mealGuards'
+import { bigMealNote, checkPortion, kcalRange, suggestedGrams } from '@/lib/portionGuard'
 import { estimateMacrosViaCloud, getCloudAiOptIn, setCloudAiOptIn } from '@/lib/cloudAi'
 import { itemFromAiEstimate } from '@/lib/resolveFoodItems'
 import { rescalePortion, type PortionBase } from '@/lib/portion'
@@ -406,6 +407,20 @@ export function ConfirmLog({
             {/* Provenance badge (Phase 1): where these numbers came from, or "Needs numbers". */}
             {item.name.trim().length > 0 && <SourceBadge item={item} />}
 
+            {/* A clearly implausible weight (a photo guess) is called out with a one-tap fix. Barcode and typed items are exact, so they are not second-guessed. */}
+            {item.source !== 'barcode' && item.source !== 'user' && (() => {
+              const v = checkPortion(item.name, item.estimatedGrams)
+              if (!v) return null
+              return (
+                <div data-testid="portion-note" className="mt-2 flex flex-wrap items-center gap-2 rounded-sm bg-accent-energy/10 p-2 ring-1 ring-accent-energy/30">
+                  <p className="text-caption text-accent-energy">{v.message}</p>
+                  <button onClick={() => setPortion(item.id, suggestedGrams(v))} className="min-h-11 rounded-full px-3 py-1.5 text-caption font-semibold text-accent-energy ring-1 ring-accent-energy/40 transition active:scale-95">
+                    Use {suggestedGrams(v)} g
+                  </button>
+                </div>
+              )
+            })()}
+
             {/* Never a silent 0: an item with no numbers says so and offers the ways out. It also
                 blocks "Log this meal" (mealGuards.canLogMeal) until it's dealt with. */}
             {itemNeedsNumbers(item) && (
@@ -570,6 +585,18 @@ export function ConfirmLog({
             {!!totals.sugarG && ` Su${Math.round(totals.sugarG)}`}
           </span>
         </div>
+        {(() => {
+          const estimated = items.some((it) => it.name.trim() && it.source !== 'barcode' && it.source !== 'user')
+          const range = estimated ? kcalRange(totals.calories) : null
+          const big = bigMealNote(totals.calories)
+          if (!range && !big) return null
+          return (
+            <div className="mb-2 text-caption text-text-tertiary" data-testid="estimate-note">
+              {range && <p>Likely {range.low} to {range.high} kcal: weights guessed from a photo are often off by a fifth or more.</p>}
+              {big && <p className="text-accent-energy">{big}</p>}
+            </div>
+          )
+        })()}
         {needingNumbers.length > 0 && (
           <p className="mb-2 text-center text-caption text-accent-energy" data-testid="log-blocked-reason">
             {needingNumbers.length === 1 ? '1 item needs numbers' : `${needingNumbers.length} items need numbers`} before this meal can be logged.

@@ -75,4 +75,23 @@ describe('ConfirmLog: never a silent 0', () => {
     expect(logButton().disabled).toBe(true)
     fetchSpy.mockRestore()
   })
+
+  it('flags an implausible portion with a one-tap fix, and shows a likely range for a photo-estimated meal', () => {
+    const rice: FoodItem = { id: 'r', name: 'white rice cooked', estimatedGrams: 900, calories: 1170, proteinG: 24, fatG: 2, carbsG: 252, source: 'curated', confidence: 'high', sourceRef: 'x' }
+    render([rice])
+    const note = container.querySelector('[data-testid="portion-note"]')
+    expect(note?.textContent).toContain('looks large')
+    expect(note?.textContent).toContain('60 to 500 g')
+    expect(container.querySelector('[data-testid="estimate-note"]')?.textContent).toMatch(/Likely \d+ to \d+ kcal/)
+    act(() => button('Use 500 g').click())
+    expect(container.querySelector('[data-testid="portion-note"]')).toBeNull()
+    expect(container.textContent).toContain('650 kcal') // 1170 x 500/900
+  })
+
+  it('does not second-guess a barcode item or a normal portion', () => {
+    const rice: FoodItem = { id: 'r', name: 'white rice cooked', estimatedGrams: 180, calories: 234, proteinG: 5, fatG: 0.4, carbsG: 50, source: 'curated', confidence: 'high', sourceRef: 'x' }
+    const scanned: FoodItem = { id: 'q', name: 'rice cooker pack', estimatedGrams: 5000, calories: 100, proteinG: 1, fatG: 1, carbsG: 1, source: 'barcode' }
+    render([rice, scanned])
+    expect(container.querySelector('[data-testid="portion-note"]')).toBeNull()
+  })
 })

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Lock } from 'lucide-react'
+import { StyledImg, type PhotoLook } from '@/components/StyledImg'
+import { stylizeBlob } from '@/lib/avatarStyle'
 import { cn } from '@/lib/utils'
 import { hapticSuccess, hapticTap } from '@/lib/haptics'
 import { playScanSuccessPing } from '@/lib/chime'
@@ -26,6 +28,13 @@ const POSE_HINT: Record<Pose, string> = {
  * than needing to re-upload anything). */
 const FREE_PHOTO_LIMIT = 10
 
+const LOOK_KEY = 'nutryos_photo_look'
+const SAVE_KEY = 'nutryos_photo_save_mode'
+const LOOK_LABEL: Record<PhotoLook, string> = { photo: 'Photo', toon: 'Cartoon', pixel: 'Pixel' }
+function readLook(key: string): PhotoLook {
+  try { const v = localStorage.getItem(key); return v === 'toon' || v === 'pixel' ? v : 'photo' } catch { return 'photo' }
+}
+
 /**
  * Progress photos — the one genuinely new feature from Deep's "elevate everything" research
  * pass. Private by default (see the migration's own header comment): nothing here is visible to
@@ -45,6 +54,11 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
   const [viewing, setViewing] = useState<ProgressPhoto | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [compareIds, setCompareIds] = useState<string[]>([])
+  // how photos are SHOWN (real photo or an on-device avatar of it) and how NEW ones are SAVED
+  const [look, setLookState] = useState<PhotoLook>(() => readLook(LOOK_KEY))
+  const [saveMode, setSaveModeState] = useState<PhotoLook>(() => readLook(SAVE_KEY))
+  const setLook = (v: PhotoLook) => { setLookState(v); try { localStorage.setItem(LOOK_KEY, v) } catch { /* storage blocked: the choice just is not remembered */ } }
+  const setSaveMode = (v: PhotoLook) => { setSaveModeState(v); try { localStorage.setItem(SAVE_KEY, v) } catch { /* same */ } }
 
   useEffect(() => {
     let cancelled = false
@@ -74,7 +88,9 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
     const pose = capturingPose
     setCapturingPose(null)
     try {
-      const saved = await uploadProgressPhoto(blob, userId, pose ? { pose } : {})
+      // avatar-only: restyle on the device first; if that fails the real photo is NOT uploaded instead
+      const toSave = saveMode === 'photo' ? blob : await stylizeBlob(blob, saveMode)
+      const saved = await uploadProgressPhoto(toSave, userId, pose ? { pose } : {})
       const url = await getProgressPhotoUrl(saved.storagePath)
       setPhotos((prev) => [saved, ...(prev ?? [])])
       setUrls((prev) => ({ ...prev, [saved.id]: url }))
@@ -164,6 +180,28 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
         </div>
       </div>
 
+      <div className="mb-2 flex flex-col gap-1.5 rounded-xl border border-white/10 p-2">
+        <div className="flex items-center gap-2 text-caption text-text-tertiary" role="group" aria-label="Show photos as">
+          <span>Show as</span>
+          {(['photo', 'toon', 'pixel'] as PhotoLook[]).map((l) => (
+            <button key={l} onClick={() => setLook(l)} aria-pressed={look === l}
+              className={cn('rounded-full px-2.5 py-1', look === l ? 'bg-accent-ai text-bg-primary' : 'glass text-text-secondary')}>
+              {LOOK_LABEL[l]}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-caption text-text-tertiary">
+          New photos are saved as
+          <select value={saveMode} onChange={(e) => setSaveMode(e.target.value as PhotoLook)} className="rounded-lg border border-white/10 bg-bg-secondary px-2 py-1 text-text-secondary">
+            <option value="photo">Real photo</option>
+            <option value="toon">Cartoon avatar only</option>
+            <option value="pixel">Pixel avatar only</option>
+          </select>
+        </label>
+        {saveMode !== 'photo' && <p className="text-caption text-text-tertiary">Avatar only: the real photo is restyled on this device and never uploaded.</p>}
+        {look !== 'photo' && <p className="text-caption text-text-tertiary">Avatars keep your shape, not your face or skin detail. Photos already saved are restyled on this device when shown.</p>}
+      </div>
+
       {error && <p className="mb-2 text-caption text-accent-danger">{error}</p>}
 
       {compareMode && comparePhotos.length === 2 ? (
@@ -172,6 +210,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
           after={comparePhotos[0]}
           beforeUrl={urls[comparePhotos[1].id]}
           afterUrl={urls[comparePhotos[0].id]}
+          look={look}
         />
       ) : compareMode ? (
         <p className="py-6 text-center text-caption text-text-tertiary">Pick 2 photos below to compare.</p>
@@ -195,7 +234,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
                   compareMode && compareIds.includes(photo.id) && 'ring-2 ring-accent-ai',
                 )}
               >
-                {urls[photo.id] && <img src={urls[photo.id]} alt="" className="h-full w-full object-cover" />}
+                {urls[photo.id] && <StyledImg src={urls[photo.id]} look={look} className="h-full w-full object-cover" />}
                 {photo.pose && (
                   <span className="absolute right-1 top-1 rounded bg-accent-ai/80 px-1 py-0.5 text-[9px] font-semibold uppercase text-white">
                     {POSE_LABEL[photo.pose]}
@@ -259,7 +298,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
 
       {viewing && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg-primary/95 p-6">
-          <img src={urls[viewing.id]} alt="" className="max-h-[60vh] w-full rounded-xl object-contain" />
+          <StyledImg src={urls[viewing.id]} look={look} className="max-h-[60vh] w-full rounded-xl object-contain" />
           <p className="text-caption text-text-tertiary">{viewing.takenAt.slice(0, 10)}</p>
           <div className="flex gap-3">
             <button onClick={() => handleShare(viewing)} className="glass rounded-full px-5 py-2 text-caption text-accent-ai">
@@ -431,21 +470,23 @@ function CompareSlider({
   after,
   beforeUrl,
   afterUrl,
+  look,
 }: {
   before: ProgressPhoto
   after: ProgressPhoto
   beforeUrl?: string
   afterUrl?: string
+  look: PhotoLook
 }) {
   const [pct, setPct] = useState(50)
   return (
     <div className="mb-3">
       <div className="relative aspect-[3/4] overflow-hidden rounded-xl bg-bg-secondary">
-        {beforeUrl && <img src={beforeUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+        {beforeUrl && <StyledImg src={beforeUrl} look={look} className="absolute inset-0 h-full w-full object-cover" />}
         {afterUrl && (
-          <img
+          <StyledImg
             src={afterUrl}
-            alt=""
+            look={look}
             className="absolute inset-0 h-full w-full object-cover"
             style={{ clipPath: `inset(0 ${100 - pct}% 0 0)` }}
           />

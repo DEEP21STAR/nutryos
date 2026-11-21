@@ -59,6 +59,7 @@ const VISION_PROMPT =
   'shape: {"items":[{"name":"string","estimated_grams":number}]}. Use short, generic food names ' +
   'suitable for a nutrition database lookup (e.g. "grilled chicken breast", not "delicious juicy ' +
   "chicken\"). Estimate a realistic portion size in grams for each item based on what is visible. " +
+  "Judge each portion from what is visible: a standard dinner plate is about 26 cm across, a dinner fork about 19 cm long and an adult hand about 18 cm long, so compare the food with those when they are in the picture. estimated_grams is the cooked, as-served weight, not the raw weight. For countable foods (eggs, bread slices, sausages, nuggets) count them and multiply by a normal weight each (egg about 50 g, bread slice about 30 g, sausage about 60 g). Do not round everything to a neat number such as 100 or 200; give your honest best estimate. " +
   "If the image shows no real food, respond with {\"items\":[]}.";
 
 // Phase 4 split path (photo + optional note). Same `name`/`estimated_grams` fields as VISION_PROMPT plus a
@@ -69,7 +70,7 @@ const SPLIT_SYSTEM_PROMPT =
   "List every distinct food, drink or sauce you can see as its OWN item (a plate of chicken, rice and peas is three items, " +
   "never one 'chicken rice dish'). Maximum 8 items, each distinct item once. Use short generic names suitable for a " +
   "New Zealand/Australian food table lookup (e.g. 'grilled chicken breast', 'white rice cooked'). estimated_grams is the " +
-  "COOKED/as-served weight of what is visible. Then add exactly ONE final item with kind 'added_fat' for fat you cannot " +
+  "COOKED/as-served weight of what is visible. Judge portions against what is in the picture: a dinner plate is about 26 cm across, a fork about 19 cm, an adult hand about 18 cm; count countable foods (eggs about 50 g each, a bread slice about 30 g, a sausage about 60 g) and do not round everything to 100 or 200. Then add exactly ONE final item with kind 'added_fat' for fat you cannot " +
   "see but that is likely present (cooking oil, butter, dressing, mayonnaise): name it plainly (e.g. 'olive oil', 'butter') " +
   "and give a realistic estimated_grams (about 5 to 15 for a pan-cooked or dressed dish). If the food is clearly fat-free " +
   "(plain fruit, plain boiled rice alone) omit the added_fat item. Estimates of fat are usually too low: do not round it to nothing. " +

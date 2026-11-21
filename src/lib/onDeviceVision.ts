@@ -86,7 +86,8 @@ const PROMPT =
   'Maximum 6 items total. Respond ONLY with valid JSON, no markdown, no commentary, in this exact ' +
   'shape: {"items":[{"name":"string","estimated_grams":number}]}. Use short, generic food names ' +
   'suitable for a nutrition database lookup (e.g. "grilled chicken breast", not "delicious juicy ' +
-  'chicken"). Estimate a realistic portion size in grams for each item based on what is visible.'
+  'chicken"). Estimate a realistic portion size in grams for each item based on what is visible. ' +
+  'Judge each portion from what is visible: a standard dinner plate is about 26 cm across, a dinner fork about 19 cm long and an adult hand about 18 cm long, so compare the food with those when they are in the picture. estimated_grams is the cooked, as-served weight, not the raw weight. For countable foods (eggs, bread slices, sausages, nuggets) count them and multiply by a normal weight each (egg about 50 g, bread slice about 30 g, sausage about 60 g). Do not round everything to a neat number such as 100 or 200; give your honest best estimate.'
 
 export async function identifyFoodOnDevice(
   photo: Blob,
