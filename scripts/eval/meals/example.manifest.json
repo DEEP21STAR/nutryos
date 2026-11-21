@@ -1,0 +1,16 @@
+{
+  "_comment": "EXAMPLE ONLY: shows the format. The numbers are made up and the photo files do not exist. Copy this to manifest.json and replace it with your own weighed meals.",
+  "meals": [
+    {
+      "id": "2026-11-22-dinner-chicken-rice",
+      "photo": "photos/2026-11-22-dinner.jpg",
+      "items": [
+        { "name": "chicken breast, grilled", "grams": 150 },
+        { "name": "white rice, cooked", "grams": 210 },
+        { "name": "broccoli, steamed", "grams": 90 },
+        { "name": "protein bar", "grams": 60, "kcalPer100g": 390 }
+      ],
+      "notes": "overhead, 30 cm, daylight, dinner plate 26 cm"
+    }
+  ]
+}

@@ -179,3 +179,21 @@ test('progress photos: show as avatar, compare as avatar, setting remembered', a
   await page.getByRole('button', { name: 'Photo', exact: true }).click()
   await expect.poll(async () => (await page.locator('section', { hasText: 'Progress Photos' }).locator('img').first().getAttribute('src')) ?? '').toMatch(/^https?:/)
 })
+
+test('strength session can be counted toward calories burned (estimate, only on tap)', async ({ app: page }) => {
+  await openToday(page)
+  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  await page.getByLabel('Exercise').fill('Squat')
+  await logSet(page, '100', '5')
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await expect(page.getByText(/Count this toward today's calories burned/)).toBeVisible()
+  await page.getByLabel('Minutes').fill('30')
+  await page.getByLabel('Your weight (kg)').fill('80')
+  // weight training MET 5.0 x 80 kg x 0.5 h = 200 kcal
+  await expect(page.getByRole('button', { name: 'Add 200 kcal' })).toBeEnabled()
+  await page.getByLabel('Your weight (kg)').fill('10') // not a plausible weight
+  await expect(page.getByRole('button', { name: 'Add', exact: true })).toBeDisabled()
+  await page.getByLabel('Your weight (kg)').fill('80')
+  await page.getByRole('button', { name: 'Add 200 kcal' }).click()
+  await expect(page.getByRole('status').filter({ hasText: "Added 200 kcal to today's workouts." })).toBeVisible()
+})

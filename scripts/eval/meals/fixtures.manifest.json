@@ -1,0 +1,12 @@
+{
+  "_comment": "The seven stock food photos used by the app's browser tests. They have NO weighed truth, so this manifest is only for a prompt comparison (--no-truth), never for an accuracy figure.",
+  "meals": [
+    { "id": "01-full-english-breakfast", "photo": "../../../e2e/fixtures/meals/01-full-english-breakfast.jpg" },
+    { "id": "02-chicken-fried-rice-peas", "photo": "../../../e2e/fixtures/meals/02-chicken-fried-rice-peas.jpg" },
+    { "id": "03-meatloaf-plate", "photo": "../../../e2e/fixtures/meals/03-meatloaf-plate.jpg" },
+    { "id": "04-rice-and-chicken-lunch", "photo": "../../../e2e/fixtures/meals/04-rice-and-chicken-lunch.jpg" },
+    { "id": "05-american-chop-suey", "photo": "../../../e2e/fixtures/meals/05-american-chop-suey.jpg" },
+    { "id": "06-egg-sandwich-salad", "photo": "../../../e2e/fixtures/meals/06-egg-sandwich-salad.jpg" },
+    { "id": "07-single-banana", "photo": "../../../e2e/fixtures/meals/07-single-banana.jpg" }
+  ]
+}

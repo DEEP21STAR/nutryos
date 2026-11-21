@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dumbbell, Trash2 } from 'lucide-react'
 import { hapticSuccess, hapticTap } from '@/lib/haptics'
+import { WORKOUT_TYPES, estimateCaloriesBurned } from '@/lib/workouts'
+import { insertWorkout, WorkoutTableMissingError } from '@/lib/workoutsRepo'
+import { listWeightLogsSince } from '@/lib/weightRepo'
+import { loadLocalWeights, mergeWeights, validWeightKg } from '@/lib/weightLocal'
 import {
   addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet,
   saveSessions, sessionMinutes, sessionSetCount, sessionVolume, suggestExercises, validSet, upNext,
@@ -104,6 +108,7 @@ function StrengthLogInner({ userId }: { userId: string }) {
       {open && (
         <SessionSheet
           sessions={sessions}
+          userId={userId}
           saveFailed={saveFailed}
           onChange={commit}
           onSaveRoutine={(r) => commitRoutines(upsertRoutine(routines, r))}
@@ -115,8 +120,9 @@ function StrengthLogInner({ userId }: { userId: string }) {
 }
 
 function SessionSheet({
-  sessions, saveFailed, onChange, onSaveRoutine, onClose,
+  userId, sessions, saveFailed, onChange, onSaveRoutine, onClose,
 }: {
+  userId: string
   sessions: StrengthSession[]
   saveFailed: boolean
   onChange: (next: StrengthSession[]) => void
@@ -239,6 +245,7 @@ function SessionSheet({
           ) : (
             <p className="text-caption text-text-tertiary">No new records this time. Records need an earlier session of the same exercise to beat.</p>
           )}
+          <CountAsWorkout userId={userId} minutes={sessionMinutes(summary)} />
           <div className="rounded-xl border border-white/10 p-3">
             <label htmlFor="sl-rn" className="mb-1 block text-caption text-text-tertiary">Save this session's exercises as a routine</label>
             <div className="flex gap-2">
@@ -381,6 +388,73 @@ function Stat({ label, value }: { label: string; value: string }) {
     <div className="rounded-xl border border-white/10 bg-bg-secondary p-3">
       <p className="text-title font-semibold">{value}</p>
       <p className="text-caption text-text-tertiary">{label}</p>
+    </div>
+  )
+}
+
+/**
+ * Optional: count a finished strength session toward today's calories burned. Uses the same MET
+ * estimate as the Workouts card (weight training, MET 5.0: calories = MET x body weight x hours),
+ * so it is labelled an estimate. Nothing is added unless you tap the button.
+ */
+function CountAsWorkout({ userId, minutes }: { userId: string; minutes: number }) {
+  const [mins, setMins] = useState(String(Math.max(1, minutes)))
+  const [weight, setWeight] = useState('')
+  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    listWeightLogsSince(userId, new Date(0).toISOString())
+      .catch(() => [])
+      .then((remote) => {
+        const all = mergeWeights(remote, loadLocalWeights(userId))
+        if (!cancelled && all.length > 0) setWeight(String(all[all.length - 1].weightKg))
+      })
+    return () => { cancelled = true }
+  }, [userId])
+
+  const met = WORKOUT_TYPES.find((t) => t.id === 'weight-training')?.met ?? 5
+  const m = parseFloat(mins)
+  const w = parseFloat(weight)
+  const ok = Number.isFinite(m) && m > 0 && m <= 600 && validWeightKg(w)
+  const kcal = ok ? estimateCaloriesBurned(met, w, m) : 0
+
+  async function add() {
+    if (!ok) return
+    setBusy(true)
+    setStatus(null)
+    try {
+      await insertWorkout(userId, 'weight-training', Math.round(m), kcal)
+      window.dispatchEvent(new Event('nutryos:workouts-changed'))
+      setStatus({ kind: 'ok', text: `Added ${kcal} kcal to today's workouts.` })
+    } catch (err) {
+      setStatus({
+        kind: 'error',
+        text: err instanceof WorkoutTableMissingError ? "Workout logging isn't set up in the database yet, so this was not added." : err instanceof Error ? err.message : 'Could not add the workout.',
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-white/10 p-3">
+      <p className="mb-2 text-caption text-text-tertiary">Count this toward today's calories burned (an estimate)</p>
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <label htmlFor="cw-m" className="mb-1 block text-caption text-text-tertiary">Minutes</label>
+          <input id="cw-m" type="number" inputMode="numeric" min={1} value={mins} onChange={(e) => setMins(e.target.value)} className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+        </div>
+        <div className="flex-1">
+          <label htmlFor="cw-w" className="mb-1 block text-caption text-text-tertiary">Your weight (kg)</label>
+          <input id="cw-w" type="number" inputMode="decimal" min={20} step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+        </div>
+        <button disabled={!ok || busy} onClick={add} className="rounded-lg px-3 py-2 text-body font-semibold disabled:opacity-40" style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
+          {busy ? 'Adding…' : ok ? `Add ${kcal} kcal` : 'Add'}
+        </button>
+      </div>
+      {status && <p role="status" className={`mt-1 text-caption ${status.kind === 'error' ? 'text-red-300' : 'text-text-tertiary'}`}>{status.text}</p>}
     </div>
   )
 }

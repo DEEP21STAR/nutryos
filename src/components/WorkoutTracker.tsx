@@ -44,6 +44,14 @@ export function WorkoutTracker({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh is stable enough for this purpose, re-run only on userId change
   }, [userId])
 
+  // another card (the strength log) can add a workout; this refreshes today's list and the day's calories burned
+  useEffect(() => {
+    const on = () => { refresh() }
+    window.addEventListener('nutryos:workouts-changed', on)
+    return () => window.removeEventListener('nutryos:workouts-changed', on)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- same reasoning as above
+  }, [userId])
+
   if (tableMissing) {
     return (
       <div className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-1 p-4">
