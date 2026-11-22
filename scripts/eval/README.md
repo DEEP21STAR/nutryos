@@ -6,6 +6,7 @@ Answers one question with numbers: **when the app is shown a photo of a meal, ho
 1. Put the plate on a kitchen scale. Weigh each food **separately, cooked/as served**, and write the grams down (zero the scale between foods, or weigh the empty plate first). For packaged foods, copy kcal per 100 g from the label.
 2. Take the photo the way you normally would for the app (overhead, whole plate in frame). Same lighting you eat in.
 3. Copy `meals/example.manifest.json` to `meals/manifest.json` and add the meal: an id, the photo path (put photos in `meals/photos/`), and the weighed items. Aim for **30 meals** for a result worth trusting; 10 is a rough first look.
+   Shortcut, no JSON editing: `node scripts/eval/add_meal.mjs --photo ~/Pictures/dinner.jpg --item "chicken breast, grilled=150" --item "protein bar=60@390" --note "overhead, daylight"` (copies the photo into `meals/photos/` and appends the meal; `name=grams`, or `name=grams@kcalPer100g` for labelled food).
 
 ## Run it
 ```
