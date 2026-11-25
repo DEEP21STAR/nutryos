@@ -118,7 +118,7 @@ export function TodayRing({
           aria-label={`${m.label} ${Math.round(m.value)} of ${Math.round(m.goal)} grams`}
         >
           <span
-            className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] font-bold"
+            className="flex h-5 w-5 flex-none items-center justify-center rounded-full text-xs font-bold"
             style={{ background: `color-mix(in oklab, ${m.color} 22%, transparent)`, color: m.color, boxShadow: `0 0 10px -3px ${m.color}` }}
             aria-hidden
           >

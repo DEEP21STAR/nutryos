@@ -187,7 +187,7 @@ export function TogetherMode({
           </p>
           <button
             onClick={() => setBannerDismissed(true)}
-            className="self-start text-caption text-text-tertiary underline"
+            className="min-h-11 self-start px-2 text-caption text-text-tertiary underline"
           >
             Got it
           </button>
@@ -350,7 +350,7 @@ function HouseholdCard({
             onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
             placeholder="e.g. K7P2QX"
             maxLength={6}
-            className="flex-1 rounded-xl border border-white/10 bg-bg-secondary px-3 py-2.5 text-body uppercase tracking-widest text-text-primary outline-none"
+            className="min-h-11 flex-1 rounded-xl border border-white/10 bg-bg-secondary px-3 py-2.5 text-body uppercase tracking-widest text-text-primary outline-none"
           />
           <button
             onClick={handleJoin}
@@ -382,7 +382,7 @@ function PodiumSlot({ entry, rank, unit }: { entry: LeaderboardEntry; rank: numb
           togetherDemo.ts's header comment for why the disclosure can't live inside a
           width-clamped string. */}
       {entry.isDemo && (
-        <span className="rounded-full bg-accent-energy/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent-energy">
+        <span className="rounded-full bg-accent-energy/15 px-1.5 py-px text-xs font-semibold uppercase tracking-wide text-accent-energy">
           demo
         </span>
       )}
@@ -413,7 +413,7 @@ function LeaderboardRow({ entry, rank, unit }: { entry: LeaderboardEntry; rank: 
         {entry.name}
       </span>
       {entry.isDemo && (
-        <span className="shrink-0 rounded-full bg-accent-energy/15 px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent-energy">
+        <span className="shrink-0 rounded-full bg-accent-energy/15 px-1.5 py-px text-xs font-semibold uppercase tracking-wide text-accent-energy">
           demo
         </span>
       )}
@@ -453,7 +453,7 @@ function PrivacySettings({
               key={opt.id}
               onClick={() => onChange({ shareLevel: opt.id })}
               className={cn(
-                'glass flex-1 rounded-full px-2 py-1.5 text-caption font-semibold transition',
+                'glass min-h-11 flex-1 rounded-full px-2 py-1.5 text-caption font-semibold transition',
                 settings.shareLevel === opt.id ? 'text-accent-health shadow-[0_0_12px_1px_var(--glow-health)]' : 'text-text-tertiary',
               )}
             >
@@ -475,7 +475,7 @@ function PrivacySettings({
           onChange={(e) => onChange({ displayName: e.target.value })}
           placeholder="You"
           maxLength={24}
-          className="w-full rounded-sm bg-bg-tertiary px-2 py-1.5 text-body text-text-primary outline-none ring-1 ring-white/5 focus:ring-accent-ai"
+          className="min-h-11 w-full rounded-sm bg-bg-tertiary px-2 py-1.5 text-body text-text-primary outline-none ring-1 ring-white/5 focus:ring-accent-ai"
         />
       </div>
     </div>

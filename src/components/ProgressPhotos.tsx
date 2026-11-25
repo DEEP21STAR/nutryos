@@ -173,7 +173,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
               hapticTap()
               setSelectingPose(true)
             }}
-            className="glass rounded-full px-3 py-1 text-caption text-accent-health shadow-[0_0_12px_1px_var(--glow-health)]"
+            className="glass min-h-11 rounded-full px-4 py-1 text-caption text-accent-health shadow-[0_0_12px_1px_var(--glow-health)]"
           >
             + Add photo
           </button>
@@ -185,14 +185,14 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
           <span>Show as</span>
           {(['photo', 'toon', 'pixel'] as PhotoLook[]).map((l) => (
             <button key={l} onClick={() => setLook(l)} aria-pressed={look === l}
-              className={cn('rounded-full px-2.5 py-1', look === l ? 'bg-accent-ai text-bg-primary' : 'glass text-text-secondary')}>
+              className={cn('min-h-11 rounded-full px-3.5 py-1', look === l ? 'bg-accent-ai text-bg-primary' : 'glass text-text-secondary')}>
               {LOOK_LABEL[l]}
             </button>
           ))}
         </div>
         <label className="flex items-center gap-2 text-caption text-text-tertiary">
           New photos are saved as
-          <select value={saveMode} onChange={(e) => setSaveMode(e.target.value as PhotoLook)} className="rounded-lg border border-white/10 bg-bg-secondary px-2 py-1 text-text-secondary">
+          <select value={saveMode} onChange={(e) => setSaveMode(e.target.value as PhotoLook)} className="min-h-11 rounded-lg border border-white/10 bg-bg-secondary px-2 py-1 text-text-secondary">
             <option value="photo">Real photo</option>
             <option value="toon">Cartoon avatar only</option>
             <option value="pixel">Pixel avatar only</option>
@@ -240,7 +240,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
                     {POSE_LABEL[photo.pose]}
                   </span>
                 )}
-                <span className="absolute inset-x-0 bottom-0 bg-black/50 px-1 py-0.5 text-[10px] text-white">
+                <span className="absolute inset-x-0 bottom-0 bg-black/50 px-1 py-0.5 text-xs text-white">
                   {photo.takenAt.slice(0, 10)}
                 </span>
               </button>
@@ -496,10 +496,10 @@ function CompareSlider({
           className="absolute inset-y-0 w-0.5 bg-white shadow-[0_0_8px_2px_rgba(255,255,255,0.6)]"
           style={{ left: `${pct}%` }}
         />
-        <span className="absolute bottom-2 left-2 rounded bg-black/50 px-2 py-0.5 text-[10px] text-white">
+        <span className="absolute bottom-2 left-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
           {after.takenAt.slice(0, 10)}
         </span>
-        <span className="absolute bottom-2 right-2 rounded bg-black/50 px-2 py-0.5 text-[10px] text-white">
+        <span className="absolute bottom-2 right-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
           {before.takenAt.slice(0, 10)}
         </span>
       </div>

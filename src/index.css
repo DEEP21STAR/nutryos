@@ -500,7 +500,7 @@ body,
   margin: 0 0 8px;
 }
 .wfd-copy {
-  font-size: 11px;
+  font-size: 12px;
   color: rgb(255 255 255 / 40%);
   letter-spacing: 1px;
   margin-bottom: 10px;
@@ -804,3 +804,16 @@ body,
     display: none;
   }
 }
+
+/* the footer e-mail link: a 44px-tall tap area without moving anything */
+.wfd-copy a { display: inline-block; padding: 16px 8px; margin: -16px -8px; }
+
+/* Water glass: the level rises smoothly, two waves drift in opposite directions, bubbles float up. All off under reduced motion. */
+.wg-level { transition: transform 900ms cubic-bezier(.22, 1, .36, 1); }
+.wg-wave-back { animation: wg-drift 7s linear infinite; }
+.wg-wave-front { animation: wg-drift 4.5s linear infinite reverse; }
+@keyframes wg-drift { from { transform: translateX(0); } to { transform: translateX(72px); } }
+.wg-bubbles circle { animation: wg-rise 3.8s ease-in infinite; opacity: 0; }
+.wg-b2 { animation-delay: 1.2s; animation-duration: 4.4s; } .wg-b3 { animation-delay: 2.3s; animation-duration: 3.4s; }
+@keyframes wg-rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-48px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wg-level { transition: none; } .wg-wave-back, .wg-wave-front, .wg-bubbles circle { animation: none; } .wg-bubbles circle { opacity: .6; } }

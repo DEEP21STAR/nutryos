@@ -668,12 +668,12 @@ function SourceBadge({ item }: { item: FoodItem }) {
       <span
         data-testid="source-badge"
         data-source={needs ? 'needs-numbers' : (item.source ?? 'legacy')}
-        className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', BADGE_TONES[tone])}
+        className={cn('rounded-full px-2 py-0.5 text-xs font-semibold ring-1', BADGE_TONES[tone])}
       >
         {badgeLabel(item)}
         {!needs && item.confidence ? ` · ${item.confidence}` : ''}
       </span>
-      {!needs && item.sourceRef && <span className="text-[11px] text-text-tertiary">{item.sourceRef}</span>}
+      {!needs && item.sourceRef && <span className="text-xs text-text-tertiary">{item.sourceRef}</span>}
     </div>
   )
 }
@@ -708,14 +708,14 @@ function MicronutrientBadges({ micronutrients }: { micronutrients: NonNullable<F
         return (
           <span
             key={label}
-            className="rounded-full border border-accent-ai/30 bg-accent-ai/10 px-2 py-0.5 text-[11px] text-accent-ai"
+            className="rounded-full border border-accent-ai/30 bg-accent-ai/10 px-2 py-0.5 text-xs text-accent-ai"
           >
             {label} {pct}% DV
           </span>
         )
       })}
       {!premium && premiumEntries.some(([, amount]) => amount !== undefined) && (
-        <span className="rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-text-tertiary">
+        <span className="rounded-full border border-white/10 px-2 py-0.5 text-xs text-text-tertiary">
           +{premiumEntries.filter(([, amount]) => amount !== undefined).length} more with Premium
         </span>
       )}

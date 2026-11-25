@@ -41,7 +41,7 @@ export function TabBar({ active, onChange, fab }: { active: TabKey; onChange: (t
       }}
     >
       {fab && <div className="flex justify-center pt-2">{fab}</div>}
-      <div className="flex items-stretch justify-around">
+      <div className="mx-auto flex w-full max-w-md items-stretch justify-around">
       {TABS.map(({ key, label, Icon }) => {
         const isActive = active === key
         const accent = TAB_ACCENT[key]

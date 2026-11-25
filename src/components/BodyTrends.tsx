@@ -97,19 +97,19 @@ function BodyMeasurementsInner({ userId }: { userId: string }) {
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <div>
           <label htmlFor="bm-site" className="mb-1 block text-caption text-text-tertiary">Where</label>
-          <select id="bm-site" value={site} onChange={(e) => setSite(e.target.value as Site)} className="rounded-lg border border-white/10 bg-bg-secondary px-2 py-2 text-body">
+          <select id="bm-site" value={site} onChange={(e) => setSite(e.target.value as Site)} className="min-h-11 rounded-lg border border-white/10 bg-bg-secondary px-2 py-2 text-body">
             {SITES.map((st) => <option key={st}>{st}</option>)}
           </select>
         </div>
         <div className="w-24">
           <label htmlFor="bm-cm" className="mb-1 block text-caption text-text-tertiary">Size (cm)</label>
           <input id="bm-cm" type="number" inputMode="decimal" min={10} max={300} step="0.1" value={cm} onChange={(e) => setCm(e.target.value)}
-            className="w-full rounded-lg border border-white/10 bg-bg-secondary px-2 py-2 text-body" />
+            className="min-h-11 w-full rounded-lg border border-white/10 bg-bg-secondary px-2 py-2 text-body" />
         </div>
         <div>
           <label htmlFor="bm-date" className="mb-1 block text-caption text-text-tertiary">Date</label>
           <input id="bm-date" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)}
-            className="rounded-lg border border-white/10 bg-bg-secondary px-2 py-2 text-body" />
+            className="min-h-11 rounded-lg border border-white/10 bg-bg-secondary px-2 py-2 text-body" />
         </div>
         <button
           disabled={!canAdd}

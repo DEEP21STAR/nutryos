@@ -85,7 +85,7 @@ export function StreakBanner({
               setSharing(true)
             }}
             aria-label="Share streak"
-            className="rounded-xl border border-white/10 bg-bg-secondary p-2 text-accent-energy"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-bg-secondary text-accent-energy"
           >
             <Share2 size={16} />
           </button>

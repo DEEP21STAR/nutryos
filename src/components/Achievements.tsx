@@ -86,7 +86,7 @@ function BadgeCard({ badge, onShare }: { badge: Badge; onShare?: () => void }) {
       )}
     >
       {onShare && (
-        <span className="absolute right-1.5 top-1.5 text-[11px] text-accent-health" aria-hidden>
+        <span className="absolute right-1.5 top-1.5 text-xs text-accent-health" aria-hidden>
           <Share2 size={12} />
         </span>
       )}

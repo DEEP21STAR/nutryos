@@ -598,7 +598,7 @@ export default function App() {
       {needsOnboarding ? (
         <OnboardingWizard onComplete={handleOnboardingComplete} />
       ) : (
-        <div className="relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-hidden pb-[calc(12rem+env(safe-area-inset-bottom,0px))] text-text-primary">
+        <div className={`relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-hidden ${activeTab === 'together' ? '' : 'lg:max-w-5xl'} pb-[calc(12rem+env(safe-area-inset-bottom,0px))] text-text-primary`}>
       {/* Ambient background glow — subtle, static, sits behind everything. Starfield canvas
           (index.html) now shows through here — Phase 1's "no particles" scope was revised. */}
       <div aria-hidden className="ux-mesh" />
@@ -651,8 +651,10 @@ export default function App() {
           regardless of what the user actually came here to do. Each tab below is exactly the
           same components/props as before, just gated by activeTab instead of always-rendered,
           so none of them had to change their own data-fetching logic. */}
+      <main className="flex flex-col">
       {activeTab === 'today' && (
-        <>
+        <div className="flex flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-4">
+          <div className="flex min-w-0 flex-col">
           <TodayRing totals={totals} goals={goals ?? DEFAULT_GOALS} caloriesBurned={caloriesBurned} />
           {goals && whatNextLine(totals, goals, caloriesBurned, meals.length) && (
             <p className="mx-auto mt-3 max-w-md px-4 text-center text-body text-text-secondary">
@@ -673,6 +675,8 @@ export default function App() {
           />
           {/* Phase 5, Healthy Score — added alongside TodayRing, not replacing any part of it
               (see HealthyScoreGauge.tsx's own header comment for why). */}
+          </div>
+          <div className="flex min-w-0 flex-col">
           <HealthyScoreGauge totals={totals} goals={goals ?? DEFAULT_GOALS} todaysMeals={meals} />
           <StreakBanner userId={userId} todaysMealCount={meals.length} displayName={displayName} />
           <WorkoutTracker userId={userId} onBurnedChange={setCaloriesBurned} displayName={displayName} />
@@ -680,14 +684,18 @@ export default function App() {
           <WaterTracker />
           <HabitStreaks userId={userId} todaysMealCount={meals.length} />
           <TipsTicker meals={meals} goals={goals ?? DEFAULT_GOALS} />
-        </>
+          </div>
+        </div>
       )}
 
       {activeTab === 'progress' && (
-        <>
+        <div className="flex flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-4">
+          <div className="flex min-w-0 flex-col">
           {/* Phase 4 — achievements computed from real meal history, see the component's own
               header comment for what's real vs. demo. */}
           <Achievements meals={meals} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
+          </div>
+          <div className="flex min-w-0 flex-col">
           {/* Phase 5, Trends & History — real weekly calorie bar chart + weight trend (or its
               honest empty state). */}
           <TrendsHistory userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
@@ -698,7 +706,8 @@ export default function App() {
               <ProgressPhotos userId={userId} onOpenSettings={() => setShowSettings(true)} />
             </Suspense>
           )}
-        </>
+          </div>
+        </div>
       )}
 
       {activeTab === 'together' && (
@@ -706,6 +715,8 @@ export default function App() {
           <TogetherMode meals={meals} goals={goals ?? DEFAULT_GOALS} avatarUrl={avatarUrl} userId={userId} />
         </Suspense>
       )}
+
+      </main>
 
       {/* mt-auto pins this to the bottom of the flex column regardless of how tall each tab's
           own content is — without it, a short tab (e.g. Today with no meals logged) leaves the

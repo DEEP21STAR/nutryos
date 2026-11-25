@@ -221,12 +221,12 @@ export function HabitStreaks({ userId, todaysMealCount }: { userId: string | nul
                 placeholder="per week"
                 className="w-20 rounded-lg border border-white/10 bg-bg-primary px-2 py-1 text-caption"
               />
-              <button onClick={saveCost} className="rounded-lg bg-accent-health px-2.5 py-1 text-caption font-semibold text-bg-primary">Save</button>
+              <button onClick={saveCost} className="min-h-11 rounded-lg bg-accent-health px-3 py-1 text-caption font-semibold text-bg-primary">Save</button>
             </>
           ) : (
             <button
               onClick={() => { setDraft(cost ? String(cost) : ''); setFreqDraft(String(freq)); setEditing(true) }}
-              className="rounded-lg border border-white/10 px-2.5 py-1 text-caption font-semibold"
+              className="min-h-11 rounded-lg border border-white/10 px-3 py-1 text-caption font-semibold"
             >
               {cost ? 'Edit cost' : 'Set cost'}
             </button>
@@ -235,7 +235,7 @@ export function HabitStreaks({ userId, todaysMealCount }: { userId: string | nul
             <button
               onClick={copyForClarity}
               aria-label="Copy takeaway-free days for Clarity"
-              className="flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1 text-caption font-semibold"
+              className="flex min-h-11 items-center gap-1 rounded-lg border border-white/10 px-3 py-1 text-caption font-semibold"
             >
               <Copy size={12} /> {copied ? 'Copied' : 'For Clarity'}
             </button>

@@ -83,7 +83,7 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
         {historyMeals && historyMeals.length > 0 && (
           <button
             onClick={() => setShowRecap(true)}
-            className="flex items-center gap-1.5 rounded-full border border-white/10 bg-bg-secondary px-3 py-1.5 text-caption text-text-secondary"
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-bg-secondary px-4 py-1.5 text-caption text-text-secondary"
           >
             <Share2 size={13} /> Share your week
           </button>
@@ -154,9 +154,9 @@ function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-          <XAxis dataKey="dayLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="dayLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} />
           <YAxis
-            tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 11 }}
+            tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }}
             axisLine={false}
             tickLine={false}
             // Real bug found during live verification: a negative chart-level margin.left
@@ -213,8 +213,8 @@ function WeightTrendChart({ data }: { data: WeightLog[] }) {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
           <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-          <XAxis dataKey="dateLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 11 }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 11 }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
+          <XAxis dataKey="dateLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
           <Tooltip
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null
@@ -292,7 +292,7 @@ function WeightLogForm({ userId, onLogged }: { userId: string | null; onLogged: 
         placeholder="Weight (kg)"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="w-28 rounded-sm bg-bg-tertiary px-2 py-1.5 text-body text-text-primary outline-none ring-1 ring-white/5 focus:ring-accent-health"
+        className="min-h-11 w-28 rounded-sm bg-bg-tertiary px-2 py-1.5 text-body text-text-primary outline-none ring-1 ring-white/5 focus:ring-accent-health"
       />
       <button
         onClick={submit}

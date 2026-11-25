@@ -125,7 +125,7 @@ export function RecentMeals({
               className="glass flex shrink-0 flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left transition active:scale-95"
             >
               <span className="max-w-32 truncate text-caption font-medium text-text-primary">{g.label}</span>
-              <span className="text-[11px] text-accent-health">{Math.round(g.calories)} kcal</span>
+              <span className="text-xs text-accent-health">{Math.round(g.calories)} kcal</span>
             </button>
           ))}
         </div>

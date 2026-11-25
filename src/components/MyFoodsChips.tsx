@@ -49,13 +49,13 @@ export function MyFoodsChips({ refreshKey, onQuickLog }: { refreshKey: number; o
               <FoodThumb name={f.name} imageUrl={f.imageUrl} />
               <span className="flex flex-col">
                 <span className="max-w-32 truncate text-caption font-medium text-text-primary">{f.name}</span>
-                <span className="text-[11px] text-accent-health">{item.calories} kcal · {item.estimatedGrams} g</span>
+                <span className="text-xs text-accent-health">{item.calories} kcal · {item.estimatedGrams} g</span>
               </span>
             </button>
           )
         })}
       </div>
-      {credits.length > 0 && <p className="text-[11px] text-text-tertiary">{credits.join(' · ')}</p>}
+      {credits.length > 0 && <p className="text-xs text-text-tertiary">{credits.join(' · ')}</p>}
     </div>
   )
 }
