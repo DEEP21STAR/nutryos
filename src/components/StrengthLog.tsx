@@ -98,7 +98,7 @@ function StrengthLogInner({ userId }: { userId: string }) {
             if (!active) commit([...sessions, newSession()])
             setOpen(true)
           }}
-          className="rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
+          className="min-h-11 rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
           style={{ borderColor: `${STRENGTH_COLOR}66`, backgroundColor: `${STRENGTH_COLOR}1a`, color: STRENGTH_COLOR }}
         >
           {active ? 'Resume session' : '+ Start a strength session'}

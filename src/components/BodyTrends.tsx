@@ -114,7 +114,7 @@ function BodyMeasurementsInner({ userId }: { userId: string }) {
         <button
           disabled={!canAdd}
           onClick={() => { hapticTap(); commit(addMeasurement(list, site, cmNum, date)); setCm('') }}
-          className="rounded-lg px-4 py-2 text-body font-semibold disabled:opacity-40"
+          className="min-h-11 rounded-lg px-4 py-2 text-body font-semibold disabled:opacity-40"
           style={{ backgroundColor: `${BODY_COLOR}33`, color: BODY_COLOR }}
         >
           Add

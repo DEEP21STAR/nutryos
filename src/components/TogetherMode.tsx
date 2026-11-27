@@ -331,14 +331,14 @@ function HouseholdCard({
           <button
             onClick={handleCreate}
             disabled={busy}
-            className="flex-1 rounded-xl bg-accent-health py-2.5 text-caption font-semibold text-bg-primary disabled:opacity-60"
+            className="min-h-11 flex-1 rounded-xl bg-accent-health py-2.5 text-caption font-semibold text-bg-primary disabled:opacity-60"
           >
             Create household
           </button>
           <button
             onClick={() => setMode('join')}
             disabled={busy}
-            className="flex-1 rounded-xl border border-white/10 bg-bg-secondary py-2.5 text-caption text-text-secondary"
+            className="min-h-11 flex-1 rounded-xl border border-white/10 bg-bg-secondary py-2.5 text-caption text-text-secondary"
           >
             Join with code
           </button>

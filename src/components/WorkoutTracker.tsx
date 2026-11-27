@@ -107,7 +107,7 @@ export function WorkoutTracker({
             hapticTap()
             setShowForm(true)
           }}
-          className="rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
+          className="min-h-11 rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
           style={{ borderColor: `${WORKOUT_COLOR}66`, backgroundColor: `${WORKOUT_COLOR}1a`, color: WORKOUT_COLOR }}
         >
           + Log a workout
