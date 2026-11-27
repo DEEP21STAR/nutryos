@@ -817,3 +817,12 @@ body,
 .wg-b2 { animation-delay: 1.2s; animation-duration: 4.4s; } .wg-b3 { animation-delay: 2.3s; animation-duration: 3.4s; }
 @keyframes wg-rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-48px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wg-level { transition: none; } .wg-wave-back, .wg-wave-front, .wg-bubbles circle { animation: none; } .wg-bubbles circle { opacity: .6; } }
+
+/* Pass 2 polish: the ring halo breathes, a faint highlight slowly orbits it, and meal cards rise in one after another. All off under reduced motion. */
+.ux-halo { animation: ux-breathe 6s ease-in-out infinite; }
+@keyframes ux-breathe { 0%, 100% { transform: scale(1); opacity: .5; } 50% { transform: scale(1.06); opacity: .72; } }
+.ux-ring-sweep { background: conic-gradient(from 0deg, transparent 0 82%, color-mix(in oklab, var(--ux-accent-a) 60%, transparent) 94%, transparent 100%); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); animation: ux-orbit 14s linear infinite; opacity: .7; }
+@keyframes ux-orbit { to { transform: rotate(360deg); } }
+.ux-rise { animation: ux-rise-in .55s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes ux-rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ux-halo, .ux-ring-sweep, .ux-rise { animation: none; } }

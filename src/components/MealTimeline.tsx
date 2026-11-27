@@ -57,7 +57,7 @@ export function MealTimeline({ meals, onAddMeal }: { meals: Meal[]; onAddMeal?: 
     <ul
       className="relative mt-6 flex flex-col gap-3 pl-9 pr-4 before:absolute before:bottom-6 before:left-[22px] before:top-6 before:w-px before:content-[''] before:[background:linear-gradient(to_bottom,color-mix(in_oklab,var(--ux-accent-a)_55%,transparent),color-mix(in_oklab,var(--ux-accent-b)_30%,transparent))]"
     >
-      {[...meals].reverse().map((meal) => {
+      {[...meals].reverse().map((meal, idx) => {
         const totals = sumMacros(meal.items)
         const loggedAt = new Date(meal.loggedAt)
         // Full date + time (Phase 3 item 4) — loggedAt was already a full ISO timestamp end to
@@ -73,7 +73,7 @@ export function MealTimeline({ meals, onAddMeal }: { meals: Meal[]; onAddMeal?: 
           : `${loggedAt.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short' })}, ${time}`
         const slot = mealSlotForHour(loggedAt.getHours())
         return (
-          <li key={meal.id} className="glass-card relative flex items-center gap-3 p-2">
+          <li key={meal.id} className="glass-card ux-rise relative flex items-center gap-3 p-2" style={{ animationDelay: `${Math.min(idx, 8) * 70}ms` }}>
             {/* Timeline dot on the spine, tinted by time of day. */}
             <span
               aria-hidden

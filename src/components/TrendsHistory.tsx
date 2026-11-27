@@ -150,9 +150,14 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
 function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
   const goal = data[0]?.goal ?? 0
   return (
-    <div className="h-48 w-full">
+    <div className="w-full">
+      <div className="h-48 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="wk-ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-accent-health)" stopOpacity={1} /><stop offset="100%" stopColor="var(--color-accent-health)" stopOpacity={0.35} /></linearGradient>
+            <linearGradient id="wk-over" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-accent-danger)" stopOpacity={1} /><stop offset="100%" stopColor="var(--color-accent-danger)" stopOpacity={0.35} /></linearGradient>
+          </defs>
           <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
           <XAxis dataKey="dayLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} />
           <YAxis
@@ -187,17 +192,20 @@ function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
             }}
           />
           <ReferenceLine y={goal} stroke="var(--color-accent-energy)" strokeDasharray="4 4" strokeWidth={1.5} />
-          <Bar dataKey="calories" radius={[4, 4, 0, 0]} maxBarSize={28}>
-            {data.map((d) => (
+          <Bar dataKey="calories" radius={[8, 8, 0, 0]} maxBarSize={30} isAnimationActive={!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches} animationDuration={900}>
+            {data.map((d, i) => (
               <Cell
                 key={d.date}
-                fill={!d.hasData ? 'rgba(255,255,255,0.08)' : d.calories > d.goal ? 'var(--color-accent-danger)' : 'var(--color-accent-health)'}
+                fill={!d.hasData ? 'rgba(255,255,255,0.08)' : d.calories > d.goal ? 'url(#wk-over)' : 'url(#wk-ok)'}
+                stroke={i === data.length - 1 && d.hasData ? 'rgba(255,255,255,0.85)' : 'none'}
+                strokeWidth={i === data.length - 1 && d.hasData ? 1.5 : 0}
               />
             ))}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      <p className="mt-1 text-caption text-text-tertiary">▬ Goal ({goal} kcal) · under goal in emerald, over in red</p>
+      </div>
+      <p className="mt-2 text-caption text-text-tertiary">▬ Goal ({goal} kcal) · under goal in emerald, over in red</p>
     </div>
   )
 }
@@ -298,7 +306,7 @@ function WeightLogForm({ userId, onLogged }: { userId: string | null; onLogged: 
         onClick={submit}
         disabled={busy || !userId}
         className={cn(
-          'glass rounded-full px-3 py-1.5 text-caption font-semibold text-accent-health transition active:scale-95',
+          'glass min-h-11 rounded-full px-4 py-1.5 text-caption font-semibold text-accent-health transition active:scale-95',
           (busy || !userId) && 'opacity-50',
         )}
       >

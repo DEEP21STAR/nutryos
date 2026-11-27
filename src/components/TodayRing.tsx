@@ -55,7 +55,7 @@ export function TodayRing({
       {/* Blurred halo behind the calorie ring, tinted by the ring's own state colour. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute rounded-full"
+        className="ux-halo pointer-events-none absolute rounded-full"
         style={{
           inset: -14,
           background: `radial-gradient(closest-side, color-mix(in oklab, ${isHealthy ? 'var(--ux-accent-a)' : ringColor} var(--ux-glow-pct), transparent), transparent 72%)`,
@@ -63,6 +63,7 @@ export function TodayRing({
           opacity: 0.55,
         }}
       />
+      <div aria-hidden className="ux-ring-sweep pointer-events-none absolute rounded-full" style={{ inset: -6 }} />
       <RadialProgress
         percent={caloriePct}
         color={ringColor}
