@@ -118,7 +118,7 @@ function LiftChart({ points, calm }: { points: { at: string; best1RM: number }[]
         <polyline fill="none" stroke={GYM} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={xy.map((q) => q.join(',')).join(' ')} style={calm ? undefined : { strokeDasharray: 600, strokeDashoffset: 0, animation: 'gymdraw .9s cubic-bezier(.16,1,.3,1)' }} />
         <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="4" fill={GYM} />
       </svg>
-      <p className="text-text-tertiary">{gain === 0 ? 'Holding steady' : `${gain > 0 ? 'Up' : 'Down'} ${Math.abs(gain)} kg`} over {points.length} sessions ({vals[0]} to {vals[vals.length - 1]} kg).</p>
+      <p className="text-text-tertiary">Best {Math.max(...vals)} kg, latest {vals[vals.length - 1]} kg ({gain === 0 ? 'same as your first' : `${gain > 0 ? 'up' : 'down'} ${Math.abs(gain)} kg from your first`}), over {points.length} sessions.</p>
       <style>{'@keyframes gymdraw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}'}</style>
     </div>
   )

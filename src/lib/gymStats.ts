@@ -71,6 +71,7 @@ export function howToUrl(name: string): string {
 
 /** Which routine to train next: the one after the routine your last finished session most resembled (by shared exercises), wrapping round. Null with no routines. */
 export function nextRoutine(sessions: StrengthSession[], routines: { id: string; name: string; exercises: string[] }[]): { id: string; name: string; exercises: string[] } | null {
+  routines = routines.filter((r) => r.exercises.length > 0)
   if (!routines.length) return null
   const last = finished(sessions).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0]
   if (!last) return routines[0]

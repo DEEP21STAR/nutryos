@@ -66,3 +66,11 @@ describe('liftSeries', () => {
     expect(liftSeries(many, 'Squat', 12)).toHaveLength(12)
   })
 })
+
+describe('nextRoutine ignores empty routines', () => {
+  it('never suggests a routine with no exercises', () => {
+    const R = [{ id: 'e', name: 'Empty', exercises: [] as string[] }, { id: 'p', name: 'Push', exercises: ['Bench Press'] }]
+    expect(nextRoutine([], R)?.name).toBe('Push')
+    expect(nextRoutine([], [{ id: 'e', name: 'Empty', exercises: [] }])).toBeNull()
+  })
+})
