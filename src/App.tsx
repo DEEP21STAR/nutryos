@@ -17,6 +17,7 @@ import { recordLoggedItems } from '@/lib/myFoods'
 import { WorkoutTracker } from '@/components/WorkoutTracker'
 import { StrengthLog } from '@/components/StrengthLog'
 import { MealTimeline } from '@/components/MealTimeline'
+import { SupportNudge } from '@/components/SupportNudge'
 import { TipsTicker } from '@/components/TipsTicker'
 import { Achievements } from '@/components/Achievements'
 import { TrendsHistory } from '@/components/TrendsHistory'
@@ -683,6 +684,7 @@ export default function App() {
           <StrengthLog userId={userId} />
           <WaterTracker />
           <HabitStreaks userId={userId} todaysMealCount={meals.length} />
+          <SupportNudge todaysMealCount={meals.length} />
           <TipsTicker meals={meals} goals={goals ?? DEFAULT_GOALS} />
           </div>
         </div>
