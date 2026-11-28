@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dumbbell, Trash2 } from 'lucide-react'
+import { GymHub } from '@/components/GymHub'
 import { hapticSuccess, hapticTap } from '@/lib/haptics'
 import { WORKOUT_TYPES, estimateCaloriesBurned } from '@/lib/workouts'
 import { insertWorkout, WorkoutTableMissingError } from '@/lib/workoutsRepo'
@@ -70,7 +71,7 @@ function StrengthLogInner({ userId }: { userId: string }) {
             <span className="text-body font-semibold">Strength</span>
           </div>
           <span className="text-caption text-text-tertiary">
-            {last ? `${fmtDate(last.startedAt)} · ${sessionSetCount(last)} sets · ${Math.round(sessionVolume(last)).toLocaleString()} kg` : 'No sessions yet'}
+            {last ? `${fmtDate(last.startedAt)} · ${sessionSetCount(last)} ${sessionSetCount(last) === 1 ? 'set' : 'sets'} · ${Math.round(sessionVolume(last)).toLocaleString()} kg` : 'No sessions yet'}
           </span>
         </div>
         {!active && routines.length > 0 && (
@@ -104,6 +105,8 @@ function StrengthLogInner({ userId }: { userId: string }) {
           {active ? 'Resume session' : '+ Start a strength session'}
         </button>
       </div>
+
+      {!active && <GymHub sessions={sessions} routines={routines} onRoutines={commitRoutines} onStart={(s) => { commit([...sessions, s]); setOpen(true) }} />}
 
       {open && (
         <SessionSheet

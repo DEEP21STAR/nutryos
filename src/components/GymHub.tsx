@@ -1,0 +1,96 @@
+import { useState } from 'react'
+import { Flame, Trophy } from 'lucide-react'
+import { hapticTap } from '@/lib/haptics'
+import { howToUrl, loadWeekGoal, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
+
+const GYM = '#34d399'
+
+/**
+ * "My gym": a personal training home built only from this device's strength log. Week goal ring, week streak,
+ * 8-week volume bars, strongest lifts, one-tap starter splits and a "how to" link per lift. Nothing leaves the device.
+ */
+export function GymHub({ sessions, routines, onRoutines, onStart }: {
+  sessions: StrengthSession[]
+  routines: Routine[]
+  onRoutines: (r: Routine[]) => void
+  onStart: (s: StrengthSession) => void
+}) {
+  const [goal, setGoal] = useState(loadWeekGoal)
+  const done = sessionsThisWeek(sessions)
+  const streak = weekStreak(sessions)
+  const vol = weeklyVolume(sessions, 8)
+  const max = Math.max(1, ...vol)
+  const board = prBoard(sessions, 5)
+  const pct = Math.min(1, done / goal)
+  const R = 26, C = 2 * Math.PI * R
+  const haveNames = new Set(routines.map((r) => r.name.toLowerCase()))
+  const splits = STARTER_SPLITS.filter((s) => !haveNames.has(s.name.toLowerCase()))
+  const setG = (n: number) => { const g = Math.min(7, Math.max(1, n)); setGoal(g); saveWeekGoal(g) }
+
+  return (
+    <section aria-label="My gym" className="glass-card mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-4 p-4" data-testid="gym-hub">
+      <div className="flex items-center gap-4">
+        <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={`${done} of ${goal} sessions this week`}>
+          <circle cx="32" cy="32" r={R} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="6" />
+          <circle cx="32" cy="32" r={R} fill="none" stroke={GYM} strokeWidth="6" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 32 32)" style={{ transition: 'stroke-dashoffset .8s cubic-bezier(.16,1,.3,1)', filter: `drop-shadow(0 0 4px ${GYM})` }} />
+          <text x="32" y="37" textAnchor="middle" fontSize="15" fontWeight="700" fill="currentColor">{done}/{goal}</text>
+        </svg>
+        <div className="min-w-0 flex-1">
+          <div className="text-body font-semibold">My gym</div>
+          <div className="text-caption text-text-secondary">{done >= goal ? 'Week goal hit. Nice work.' : `${goal - done} more session${goal - done === 1 ? '' : 's'} to hit this week's goal`}</div>
+          <div className="mt-1 flex items-center gap-1 text-caption text-text-tertiary"><Flame size={14} aria-hidden="true" style={{ color: streak ? '#fb923c' : undefined }} />{streak ? `${streak}-week streak` : 'Start a streak this week'}</div>
+        </div>
+        <div className="flex items-center rounded-full border border-white/10" role="group" aria-label="Sessions per week goal">
+          <button type="button" aria-label="Fewer sessions per week" className="min-h-11 min-w-11 text-text-secondary" onClick={() => setG(goal - 1)}>−</button>
+          <button type="button" aria-label="More sessions per week" className="min-h-11 min-w-11 text-text-secondary" onClick={() => setG(goal + 1)}>+</button>
+        </div>
+      </div>
+
+      <div>
+        <div className="mb-1 text-caption text-text-tertiary">Weekly volume, last 8 weeks</div>
+        <div className="flex h-14 items-end gap-1.5" role="img" aria-label={`Weekly volume in kilograms, oldest first: ${vol.join(', ')}`}>
+          {vol.map((v, i) => (
+            <div key={i} className="flex-1 rounded-t" style={{ height: `${Math.max(6, (v / max) * 100)}%`, background: i === vol.length - 1 ? GYM : 'rgba(52,211,153,.35)', opacity: v ? 1 : 0.35, transition: 'height .8s cubic-bezier(.16,1,.3,1)' }} />
+          ))}
+        </div>
+      </div>
+
+      {board.length > 0 && (
+        <div>
+          <div className="mb-1 flex items-center gap-1 text-caption text-text-tertiary"><Trophy size={14} aria-hidden="true" style={{ color: '#fbbf24' }} />Strongest lifts (estimated 1 rep max)</div>
+          <ul className="grid gap-1.5">
+            {board.map((r, i) => (
+              <li key={r.name} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-bg-secondary px-3 py-1.5 text-caption">
+                <span className="min-w-0 truncate"><b className="mr-2 text-text-tertiary">{i + 1}</b><span className="capitalize">{r.name}</span></span>
+                <span className="flex shrink-0 items-center gap-3"><b>{r.best1RM} kg</b>
+                  <a href={howToUrl(r.name)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${r.name} (opens in a new tab)`} className="inline-flex min-h-11 items-center px-1 text-text-secondary underline">How to</a>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {splits.length > 0 && (
+        <div>
+          <div className="mb-1 text-caption text-text-tertiary">Add a starter split</div>
+          <div className="flex flex-wrap gap-1.5">
+            {splits.map((s) => (
+              <button key={s.name} type="button" className="min-h-11 rounded-full border border-white/10 bg-bg-secondary px-3 text-caption text-text-secondary"
+                onClick={() => { hapticTap(); onRoutines(upsertRoutine(routines, { id: `s${s.name.toLowerCase().replace(/\W/g, '')}`, name: s.name, exercises: s.exercises, createdAt: new Date().toISOString() })) }}>
+                + {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {routines.length > 0 && (
+        <button type="button" className="min-h-11 rounded-xl py-2 text-caption font-semibold" style={{ border: `1px solid ${GYM}66`, background: `${GYM}1a`, color: GYM }}
+          onClick={() => { hapticTap(); const r = routines[0]; onStart(newSession(new Date(), r.exercises)) }}>
+          Start {routines[0].name} now
+        </button>
+      )}
+    </section>
+  )
+}

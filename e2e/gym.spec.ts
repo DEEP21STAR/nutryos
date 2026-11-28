@@ -1,0 +1,26 @@
+import { test, expect, openToday } from './fixtures'
+
+test('my gym: goal ring, starter split, strongest lifts after a session', async ({ app: page }) => {
+  await openToday(page)
+  const hub = page.getByTestId('gym-hub')
+  await expect(hub).toBeVisible()
+  await expect(hub.getByText('0/3')).toBeVisible()
+  await hub.getByRole('button', { name: '+ Push' }).click()
+  await expect(page.getByRole('button', { name: 'Start: Push' })).toBeVisible()
+  await hub.getByRole('button', { name: 'More sessions per week' }).click()
+  await expect(hub.getByText('0/4')).toBeVisible()
+
+  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  await page.getByLabel('Exercise').fill('Squat')
+  await page.getByLabel('Weight (kg)').fill('100')
+  await page.getByLabel('Reps', { exact: true }).fill('5')
+  await page.getByRole('button', { name: 'Add set' }).click()
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(hub.getByText('1/4')).toBeVisible()
+  await expect(hub.getByText('1-week streak')).toBeVisible()
+  await expect(hub.getByText('squat')).toBeVisible()
+  await expect(hub.getByRole('link', { name: /How to do squat/ })).toHaveAttribute('href', /exercises\?q=squat/)
+  await hub.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'test-results/gym-hub.png' })
+})

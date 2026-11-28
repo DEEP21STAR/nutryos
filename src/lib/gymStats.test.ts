@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { prBoard, sessionsThisWeek, weekStart, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import type { StrengthSession } from '@/lib/strength'
+
+const mk = (iso: string, w = 100, r = 5, name = 'Squat'): StrengthSession => ({ id: iso, startedAt: iso, endedAt: iso, exercises: [{ name, sets: [{ weightKg: w, reps: r, at: iso }] }] })
+const now = new Date(2026, 10, 29, 10) // Sunday 29 Nov 2026 local
+
+describe('gym stats', () => {
+  it('weeks start on Monday', () => { expect(weekStart(now).getDay()).toBe(1); expect(weekStart(now).getDate()).toBe(23) })
+  it('counts only finished sessions this week', () => {
+    const open: StrengthSession = { ...mk(new Date(2026, 10, 25, 8).toISOString()), endedAt: undefined }
+    expect(sessionsThisWeek([mk(new Date(2026, 10, 24, 8).toISOString()), mk(new Date(2026, 10, 22, 8).toISOString()), open], now)).toBe(1)
+  })
+  it('buckets weekly volume, oldest first', () => {
+    const v = weeklyVolume([mk(new Date(2026, 10, 24, 8).toISOString(), 100, 5), mk(new Date(2026, 10, 17, 8).toISOString(), 50, 10)], 4, now)
+    expect(v).toEqual([0, 0, 500, 500])
+  })
+  it('streak counts back from this or last week', () => {
+    expect(weekStreak([mk(new Date(2026, 10, 24).toISOString()), mk(new Date(2026, 10, 17).toISOString()), mk(new Date(2026, 10, 10).toISOString())], now)).toBe(3)
+    expect(weekStreak([mk(new Date(2026, 10, 17).toISOString())], now)).toBe(1)
+    expect(weekStreak([mk(new Date(2026, 9, 1).toISOString())], now)).toBe(0)
+  })
+  it('ranks PRs by estimated 1RM', () => {
+    const b = prBoard([mk(new Date(2026, 10, 24).toISOString(), 100, 5, 'Squat'), mk(new Date(2026, 10, 24).toISOString(), 140, 3, 'Deadlift')])
+    expect(b[0].name).toBe('deadlift')
+  })
+})
