@@ -7,6 +7,7 @@ test('my gym: goal ring, starter split, strongest lifts after a session', async 
   await expect(hub.getByText('0/3')).toBeVisible()
   await hub.getByRole('button', { name: '+ Push' }).click()
   await expect(page.getByRole('button', { name: 'Start: Push' })).toBeVisible()
+  await expect(hub.getByRole('button', { name: 'Up next: Push' })).toBeVisible()
   await hub.getByRole('button', { name: 'More sessions per week' }).click()
   await expect(hub.getByText('0/4')).toBeVisible()
 

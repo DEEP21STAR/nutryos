@@ -68,3 +68,19 @@ export function saveWeekGoal(n: number): void { try { localStorage.setItem(WEEK_
 export function howToUrl(name: string): string {
   return 'https://mimi.whetudigital.co.nz/exercises?q=' + encodeURIComponent(name)
 }
+
+/** Which routine to train next: the one after the routine your last finished session most resembled (by shared exercises), wrapping round. Null with no routines. */
+export function nextRoutine(sessions: StrengthSession[], routines: { id: string; name: string; exercises: string[] }[]): { id: string; name: string; exercises: string[] } | null {
+  if (!routines.length) return null
+  const last = finished(sessions).sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0]
+  if (!last) return routines[0]
+  const done = new Set(last.exercises.filter((e) => e.sets.length).map((e) => e.name.trim().toLowerCase()))
+  let bestIdx = -1, bestScore = 0
+  routines.forEach((r, i) => {
+    const names = r.exercises.map((x) => x.trim().toLowerCase())
+    const hit = names.filter((n) => done.has(n)).length
+    const score = hit / Math.max(1, new Set([...names, ...done]).size)
+    if (score > bestScore) { bestScore = score; bestIdx = i }
+  })
+  return bestIdx < 0 || bestScore < 0.34 ? routines[0] : routines[(bestIdx + 1) % routines.length]
+}

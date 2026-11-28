@@ -34,3 +34,20 @@ describe('gym stats across the NZ spring clock change', () => {
     expect(v).toEqual([0, 0, 0, 0, 1000, 0, 500, 0])
   })
 })
+
+import { nextRoutine } from '@/lib/gymStats'
+describe('nextRoutine', () => {
+  const R = [
+    { id: 'a', name: 'Push', exercises: ['Bench Press', 'Overhead Press'] },
+    { id: 'b', name: 'Pull', exercises: ['Barbell Row', 'Lat Pulldown'] },
+    { id: 'c', name: 'Legs', exercises: ['Squat', 'Leg Press'] },
+  ]
+  const sess = (names: string[]): StrengthSession => ({ id: 'x', startedAt: new Date(2026, 10, 25).toISOString(), endedAt: new Date(2026, 10, 25).toISOString(), exercises: names.map((n) => ({ name: n, sets: [{ weightKg: 50, reps: 5, at: '' }] })) })
+  it('first routine with no history', () => { expect(nextRoutine([], R)?.name).toBe('Push') })
+  it('the one after the routine just done, wrapping', () => {
+    expect(nextRoutine([sess(['Bench Press', 'Overhead Press'])], R)?.name).toBe('Pull')
+    expect(nextRoutine([sess(['squat', 'Leg Press'])], R)?.name).toBe('Push')
+  })
+  it('falls back to the first when the last session matches nothing', () => { expect(nextRoutine([sess(['Curl'])], R)?.name).toBe('Push') })
+  it('null without routines', () => { expect(nextRoutine([], [])).toBeNull() })
+})

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
-import { howToUrl, loadWeekGoal, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import { howToUrl, loadWeekGoal, nextRoutine, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
 
 const GYM = '#34d399'
@@ -26,6 +26,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
   const pct = Math.min(1, done / goal)
   const R = 26, C = 2 * Math.PI * R
   const haveNames = new Set(routines.map((r) => r.name.toLowerCase()))
+  const next = nextRoutine(sessions, routines)
   const splits = STARTER_SPLITS.filter((s) => !haveNames.has(s.name.toLowerCase()))
   const setG = (n: number) => { const g = Math.min(7, Math.max(1, n)); setGoal(g); saveWeekGoal(g) }
 
@@ -89,9 +90,9 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
       {routines.length > 0 && (
         <div className="flex flex-wrap gap-1.5" aria-label="Start a routine now">
           {routines.map((r) => (
-            <button key={r.id} type="button" className="min-h-11 rounded-xl px-3 py-2 text-caption font-semibold" style={{ border: `1px solid ${GYM}66`, background: `${GYM}1a`, color: GYM }}
+            <button key={r.id} type="button" className="min-h-11 rounded-xl px-3 py-2 text-caption font-semibold" style={{ border: `1px solid ${next?.id === r.id ? GYM : GYM + '66'}`, background: next?.id === r.id ? `${GYM}33` : `${GYM}1a`, color: GYM }}
               onClick={() => { hapticTap(); onStart(newSession(new Date(), r.exercises)) }}>
-              Start {r.name} now
+              {next?.id === r.id ? 'Up next: ' : 'Start '}{r.name}{next?.id === r.id ? '' : ' now'}
             </button>
           ))}
         </div>
