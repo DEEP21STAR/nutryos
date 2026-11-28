@@ -1,6 +1,7 @@
 import { test, expect, openToday } from './fixtures'
 
 test('my gym: goal ring, starter split, strongest lifts after a session', async ({ app: page }) => {
+  await page.addInitScript(() => { try { localStorage.setItem('nutrios.displayName.v1', 'Deep') } catch { /* ignore */ } })
   await openToday(page)
   const hub = page.getByTestId('gym-hub')
   await expect(hub).toBeVisible()
@@ -8,6 +9,7 @@ test('my gym: goal ring, starter split, strongest lifts after a session', async 
   await hub.getByRole('button', { name: '+ Push' }).click()
   await expect(page.getByRole('button', { name: 'Start: Push' })).toBeVisible()
   await expect(hub.getByRole('button', { name: 'Up next: Push' })).toBeVisible()
+  await expect(hub.getByTestId('gym-greeting')).toHaveText(/^Kia ora(, \w+)?\. Next up: Push\.$/)
   await hub.getByRole('button', { name: 'More sessions per week' }).click()
   await expect(hub.getByText('0/4')).toBeVisible()
 

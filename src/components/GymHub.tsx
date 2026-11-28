@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
+import { getCachedDisplayName } from '@/lib/displayNameCache'
 import { howToUrl, liftSeries, loadWeekGoal, nextRoutine, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
 
@@ -28,6 +29,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
   const R = 26, C = 2 * Math.PI * R
   const haveNames = new Set(routines.map((r) => r.name.toLowerCase()))
   const next = nextRoutine(sessions, routines)
+  const name = (getCachedDisplayName() ?? '').trim().slice(0, 30)
   const splits = STARTER_SPLITS.filter((s) => !haveNames.has(s.name.toLowerCase()))
   const setG = (n: number) => { const g = Math.min(7, Math.max(1, n)); setGoal(g); saveWeekGoal(g) }
 
@@ -41,6 +43,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
         </svg>
         <div className="min-w-0 flex-1">
           <div className="text-body font-semibold">My gym</div>
+          {(name || next) && <div className="text-caption text-text-secondary" data-testid="gym-greeting">{name ? `Kia ora, ${name}.` : 'Kia ora.'}{next ? ` Next up: ${next.name}.` : ''}</div>}
           <div className="text-caption text-text-secondary">{done >= goal ? 'Week goal hit. Nice work.' : `${goal - done} more session${goal - done === 1 ? '' : 's'} to hit this week's goal`}</div>
           <div className="mt-1 flex items-center gap-1 text-caption text-text-tertiary"><Flame size={14} aria-hidden="true" style={{ color: streak ? '#fb923c' : undefined }} />{streak ? `${streak}-week streak` : 'Start a streak this week'}</div>
         </div>
