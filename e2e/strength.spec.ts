@@ -46,7 +46,7 @@ test('strength log: session, last time, record, persistence', async ({ app: page
   await expect(page.getByText(/Bench press: heaviest set 65 kg/)).toBeVisible()
   await page.screenshot({ path: 'test-results/e2e/strength-summary.png' })
   await page.getByRole('button', { name: 'Done' }).click()
-  await expect(page.getByText(/2 sets|1 sets/).first()).toBeVisible()
+  await expect(page.getByText(/2 sets|1 set\b/).first()).toBeVisible()
 })
 
 test('strength log: bad numbers cannot be added', async ({ app: page }) => {

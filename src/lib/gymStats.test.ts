@@ -25,3 +25,12 @@ describe('gym stats', () => {
     expect(b[0].name).toBe('deadlift')
   })
 })
+
+describe('gym stats across the NZ spring clock change', () => {
+  it('puts a late-September session in the right week bar', () => {
+    // NZ DST began Sun 27 Sep 2026; a week spanning it is 7 days minus 1 hour
+    const s = mk(new Date(2026, 8, 24, 8).toISOString(), 100, 10)
+    const v = weeklyVolume([s, mk(new Date(2026, 9, 8, 8).toISOString(), 50, 10)], 8, new Date(2026, 9, 12, 10))
+    expect(v).toEqual([0, 0, 0, 0, 1000, 0, 500, 0])
+  })
+})

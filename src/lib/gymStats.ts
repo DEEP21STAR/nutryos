@@ -23,7 +23,7 @@ export function weeklyVolume(sessions: StrengthSession[], weeks = 8, now = new D
   const out = new Array<number>(weeks).fill(0)
   for (const s of finished(sessions)) {
     const t = Date.parse(s.startedAt)
-    const idx = weeks - 1 - Math.floor((start - weekStart(new Date(t)).getTime()) / (7 * 864e5))
+    const idx = weeks - 1 - Math.round((start - weekStart(new Date(t)).getTime()) / (7 * 864e5))
     if (idx >= 0 && idx < weeks) out[idx] += sessionVolume(s)
   }
   return out.map((v) => Math.round(v))
