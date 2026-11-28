@@ -1,4 +1,4 @@
-import { bestByExercise, sessionVolume, type StrengthSession } from '@/lib/strength'
+import { bestByExercise, epley1RM, normName, sessionVolume, type StrengthSession } from '@/lib/strength'
 
 /** Pure helpers for the "My gym" panel. Everything is derived from the local strength sessions: nothing is sent anywhere. */
 
@@ -83,4 +83,17 @@ export function nextRoutine(sessions: StrengthSession[], routines: { id: string;
     if (score > bestScore) { bestScore = score; bestIdx = i }
   })
   return bestIdx < 0 || bestScore < 0.34 ? routines[0] : routines[(bestIdx + 1) % routines.length]
+}
+
+export interface LiftPoint { at: string; best1RM: number }
+/** Best estimated 1RM per finished session for one lift (case-insensitive name), oldest first, last `limit` sessions. */
+export function liftSeries(sessions: StrengthSession[], name: string, limit = 12): LiftPoint[] {
+  const key = normName(name).toLowerCase()
+  const out: LiftPoint[] = []
+  for (const s of finished(sessions).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+    let best = 0
+    for (const e of s.exercises) if (normName(e.name).toLowerCase() === key) for (const set of e.sets) best = Math.max(best, epley1RM(set.weightKg, set.reps))
+    if (best > 0) out.push({ at: s.startedAt, best1RM: Math.round(best) })
+  }
+  return out.slice(-limit)
 }

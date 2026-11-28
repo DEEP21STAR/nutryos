@@ -51,3 +51,18 @@ describe('nextRoutine', () => {
   it('falls back to the first when the last session matches nothing', () => { expect(nextRoutine([sess(['Curl'])], R)?.name).toBe('Push') })
   it('null without routines', () => { expect(nextRoutine([], [])).toBeNull() })
 })
+
+import { liftSeries } from '@/lib/gymStats'
+describe('liftSeries', () => {
+  it('best 1RM per session for one lift, oldest first', () => {
+    const a = mk(new Date(2026, 10, 10).toISOString(), 100, 5, 'Squat')
+    const b = mk(new Date(2026, 10, 17).toISOString(), 110, 5, 'squat')
+    const c = mk(new Date(2026, 10, 24).toISOString(), 80, 5, 'Bench Press')
+    const s = liftSeries([b, c, a], 'SQUAT')
+    expect(s.map((p) => p.best1RM)).toEqual([117, 128])
+  })
+  it('limits to the most recent sessions', () => {
+    const many = Array.from({ length: 20 }, (_, i) => mk(new Date(2026, 9, 1 + i).toISOString(), 50 + i, 5))
+    expect(liftSeries(many, 'Squat', 12)).toHaveLength(12)
+  })
+})

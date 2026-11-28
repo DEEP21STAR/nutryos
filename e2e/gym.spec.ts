@@ -22,6 +22,8 @@ test('my gym: goal ring, starter split, strongest lifts after a session', async 
   await expect(hub.getByText('1-week streak')).toBeVisible()
   await expect(hub.getByText('squat')).toBeVisible()
   await expect(hub.getByRole('link', { name: /How to do squat/ })).toHaveAttribute('href', /exercises\?q=squat/)
+  await hub.getByRole('button', { name: /squat, 117 kilograms/ }).click()
+  await expect(hub.getByText('Log this lift in one more session')).toBeVisible()
   await hub.scrollIntoViewIfNeeded()
   await page.screenshot({ path: 'test-results/gym-hub.png' })
 })

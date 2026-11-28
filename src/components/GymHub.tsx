@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
-import { howToUrl, loadWeekGoal, nextRoutine, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import { howToUrl, liftSeries, loadWeekGoal, nextRoutine, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
 
 const GYM = '#34d399'
@@ -17,6 +17,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
   onStart: (s: StrengthSession) => void
 }) {
   const [goal, setGoal] = useState(loadWeekGoal)
+  const [openLift, setOpenLift] = useState<string | null>(null)
   const calm = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const done = sessionsThisWeek(sessions)
   const streak = weekStreak(sessions)
@@ -63,11 +64,16 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
           <div className="mb-1 flex items-center gap-1 text-caption text-text-tertiary"><Trophy size={14} aria-hidden="true" style={{ color: '#fbbf24' }} />Strongest lifts (estimated 1 rep max)</div>
           <ul className="grid gap-1.5">
             {board.map((r, i) => (
-              <li key={r.name} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-bg-secondary px-3 py-1.5 text-caption">
-                <span className="min-w-0 truncate"><b className="mr-2 inline-block text-text-tertiary">{i + 1}</b>{" "}<span className="capitalize">{r.name}</span></span>
-                <span className="flex shrink-0 items-center gap-3"><b>{r.best1RM} kg</b>
-                  <a href={howToUrl(r.name)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${r.name} (opens in a new tab)`} className="inline-flex min-h-11 items-center px-1 text-text-secondary underline">How to</a>
-                </span>
+              <li key={r.name} className="rounded-xl border border-white/10 bg-bg-secondary px-3 py-1.5 text-caption">
+                <div className="flex items-center justify-between gap-2">
+                  <button type="button" aria-expanded={openLift === r.name} aria-label={`${r.name}, ${r.best1RM} kilograms estimated one rep max. Show progress`} className="flex min-h-11 min-w-0 flex-1 items-center text-left" onClick={() => { hapticTap(); setOpenLift(openLift === r.name ? null : r.name) }}>
+                    <b className="mr-2 inline-block text-text-tertiary">{i + 1}</b>{' '}<span className="truncate capitalize">{r.name}</span>
+                  </button>
+                  <span className="flex shrink-0 items-center gap-3"><b>{r.best1RM} kg</b>
+                    <a href={howToUrl(r.name)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${r.name} (opens in a new tab)`} className="inline-flex min-h-11 items-center px-1 text-text-secondary underline">How to</a>
+                  </span>
+                </div>
+                {openLift === r.name && <LiftChart points={liftSeries(sessions, r.name)} calm={calm} />}
               </li>
             ))}
           </ul>
@@ -98,5 +104,22 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
         </div>
       )}
     </section>
+  )
+}
+
+function LiftChart({ points, calm }: { points: { at: string; best1RM: number }[]; calm: boolean }) {
+  if (points.length < 2) return <p className="pb-2 text-text-tertiary">Log this lift in one more session to see your progress.</p>
+  const W = 260, H = 64, vals = points.map((p) => p.best1RM), lo = Math.min(...vals), hi = Math.max(...vals), span = Math.max(1, hi - lo)
+  const xy = points.map((p, i) => [4 + (i / (points.length - 1)) * (W - 8), H - 6 - ((p.best1RM - lo) / span) * (H - 14)] as const)
+  const gain = vals[vals.length - 1] - vals[0]
+  return (
+    <div className="pb-2">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-16 w-full" role="img" aria-label={`Estimated one rep max over your last ${points.length} sessions: ${vals.join(', ')} kilograms`}>
+        <polyline fill="none" stroke={GYM} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={xy.map((q) => q.join(',')).join(' ')} style={calm ? undefined : { strokeDasharray: 600, strokeDashoffset: 0, animation: 'gymdraw .9s cubic-bezier(.16,1,.3,1)' }} />
+        <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="4" fill={GYM} />
+      </svg>
+      <p className="text-text-tertiary">{gain === 0 ? 'Holding steady' : `${gain > 0 ? 'Up' : 'Down'} ${Math.abs(gain)} kg`} over {points.length} sessions ({vals[0]} to {vals[vals.length - 1]} kg).</p>
+      <style>{'@keyframes gymdraw{from{stroke-dashoffset:600}to{stroke-dashoffset:0}}'}</style>
+    </div>
   )
 }
