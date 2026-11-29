@@ -37,7 +37,7 @@ export function DisplayLinkSection({ data }: { data: DisplayData }) {
   return (
     <section className="glass-card flex flex-col gap-3 p-4" aria-label="Desk display">
       <h3 className="text-body font-semibold">Desk display</h3>
-      <p className="text-caption text-text-secondary">Show calories left and your gym week on a small display on your own computer. Only a few short numbers (calories eaten and goal, gym sessions this week) go to a feed on this computer or your home network; other addresses are refused and nothing goes to the internet. From the website use http://127.0.0.1:8780. Off unless you switch it on.</p>
+      <p className="text-caption text-text-secondary">Show calories left and your gym week on a small display on your own computer. Only a few short numbers (calories eaten and goal, gym sessions this week) go to a feed on this computer or your home network; other addresses are refused and nothing goes to the internet. Your browser will ask to allow local network access once: choose Allow. On this computer use http://127.0.0.1:8780. Off unless you switch it on.</p>
       <label className="flex min-h-11 items-center gap-3 text-body">
         <input type="checkbox" checked={link.enabled} onChange={(e) => update({ enabled: e.target.checked })} className="h-5 w-5" />
         Show on my desk display

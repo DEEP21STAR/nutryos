@@ -21,7 +21,7 @@ export function caloriesTile(eaten: number, goal: number): DisplayTile | null {
   if (![eaten, goal].every(Number.isFinite) || goal <= 0) return null
   const left = Math.max(0, Math.round(goal - eaten))
   const ratio = Math.max(0, eaten) / goal
-  return { id: 'kcal', label: 'Calories left', l2: `${Math.round(eaten).toLocaleString('en-NZ')} of ${Math.round(goal).toLocaleString('en-NZ')}`, value: left.toLocaleString('en-NZ'), fill: Math.min(1, ratio), rgb: ratio > 1.0 ? 'f43f5e' : ratio > 0.9 ? 'fbbf24' : '34d399' }
+  return { id: 'kcal', label: 'Calories left', l2: `${Math.round(eaten).toLocaleString('en-NZ')} of ${Math.round(goal).toLocaleString('en-NZ')}`.slice(0, 24), value: left.toLocaleString('en-NZ'), fill: Math.min(1, ratio), rgb: ratio > 1.0 ? 'f43f5e' : ratio > 0.9 ? 'fbbf24' : '34d399' }
 }
 
 /** Gym this week: sessions done of the weekly goal. */
