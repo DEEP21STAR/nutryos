@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
+import { LiftFigure } from '@/components/LiftFigure'
 import { getCachedDisplayName } from '@/lib/displayNameCache'
 import { howToUrl, liftSeries, loadWeekGoal, nextRoutine, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
@@ -76,7 +77,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
                     <a href={howToUrl(r.name)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${r.name} (opens in a new tab)`} className="inline-flex min-h-11 items-center px-1 text-text-secondary underline">How to</a>
                   </span>
                 </div>
-                {openLift === r.name && <LiftChart points={liftSeries(sessions, r.name)} calm={calm} />}
+                {openLift === r.name && <><LiftFigure name={r.name} calm={calm} /><LiftChart points={liftSeries(sessions, r.name)} calm={calm} /></>}
               </li>
             ))}
           </ul>
