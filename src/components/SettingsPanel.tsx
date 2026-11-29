@@ -7,6 +7,7 @@ import { isPremiumUnlocked, setPremiumUnlocked } from '@/lib/premium'
 import { saveDisplayName } from '@/lib/avatarRepo'
 import { isAnonymousAccount, isGoogleLinked, linkGoogleAccount } from '@/lib/accountLink'
 import { downloadJson, exportUserData } from '@/lib/dataExport'
+import { DisplayLinkSection, type DisplayData } from '@/components/DisplayLinkSection'
 import { LegalPage } from '@/components/LegalPage'
 import { AI_DAILY_CAP, aiCallsToday, getCloudAiOptIn, isPrivateMode, setCloudAiOptIn, setPrivateMode } from '@/lib/cloudAi'
 import { getPhotoPortionMode, setPhotoPortionMode, type PhotoPortionMode } from '@/lib/portionMode'
@@ -21,6 +22,7 @@ const PREMIUM_FEATURES = [
 ]
 
 interface SettingsPanelProps {
+  displayData?: DisplayData
   onClose: () => void
   theme: Theme
   onThemeChange: (theme: Theme) => void
@@ -45,6 +47,7 @@ interface SettingsPanelProps {
  * string would.
  */
 export function SettingsPanel({
+  displayData = { eaten: 0, goal: 0, userId: null },
   onClose,
   theme,
   onThemeChange,
@@ -202,6 +205,8 @@ export function SettingsPanel({
             Replay the quick tour
           </button>
         </section>
+
+        <DisplayLinkSection data={displayData} />
 
         <section className="glass-card flex flex-col gap-3 p-4">
           <h3 className="text-body font-semibold">Appearance</h3>

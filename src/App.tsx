@@ -18,6 +18,7 @@ import { WorkoutTracker } from '@/components/WorkoutTracker'
 import { StrengthLog } from '@/components/StrengthLog'
 import { MealTimeline } from '@/components/MealTimeline'
 import { SupportNudge } from '@/components/SupportNudge'
+import { DisplayPush } from '@/components/DisplayLinkSection'
 import { TipsTicker } from '@/components/TipsTicker'
 import { Achievements } from '@/components/Achievements'
 import { TabBar, type TabKey } from '@/components/TabBar'
@@ -623,6 +624,7 @@ export default function App() {
       {showSettings && (
         <Suspense fallback={<ScreenFallback />}>
         <SettingsPanel
+          displayData={{ eaten: totals.calories, goal: (goals ?? DEFAULT_GOALS).calorieGoal, userId }}
           onClose={() => setShowSettings(false)}
           theme={theme}
           onThemeChange={setTheme}
@@ -685,6 +687,7 @@ export default function App() {
           <WaterTracker />
           <HabitStreaks userId={userId} todaysMealCount={meals.length} />
           <SupportNudge todaysMealCount={meals.length} />
+          <DisplayPush data={{ eaten: totals.calories, goal: (goals ?? DEFAULT_GOALS).calorieGoal, userId }} />
           <TipsTicker meals={meals} goals={goals ?? DEFAULT_GOALS} />
           </div>
         </div>
