@@ -624,7 +624,7 @@ export default function App() {
       {showSettings && (
         <Suspense fallback={<ScreenFallback />}>
         <SettingsPanel
-          displayData={{ eaten: totals.calories, goal: (goals ?? DEFAULT_GOALS).calorieGoal, userId }}
+          displayData={{ eaten: totals.calories, goal: goals ? goals.calorieGoal : 0, userId }}
           onClose={() => setShowSettings(false)}
           theme={theme}
           onThemeChange={setTheme}
@@ -687,7 +687,7 @@ export default function App() {
           <WaterTracker />
           <HabitStreaks userId={userId} todaysMealCount={meals.length} />
           <SupportNudge todaysMealCount={meals.length} />
-          <DisplayPush data={{ eaten: totals.calories, goal: (goals ?? DEFAULT_GOALS).calorieGoal, userId }} />
+          <DisplayPush data={{ eaten: totals.calories, goal: goals ? goals.calorieGoal : 0, userId }} />
           <TipsTicker meals={meals} goals={goals ?? DEFAULT_GOALS} />
           </div>
         </div>

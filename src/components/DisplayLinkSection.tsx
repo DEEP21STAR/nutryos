@@ -17,7 +17,7 @@ export function DisplayPush({ data }: { data: DisplayData }) {
   ref.current = data
   const key = `${Math.round(data.eaten)}|${Math.round(data.goal)}|${data.userId ?? ''}`
   useEffect(() => {
-    const send = () => { const l = loadDisplayLink(); if (!l.enabled) return; void pushTiles(l.url, currentTiles(ref.current)) }
+    const send = () => { const l = loadDisplayLink(); if (!l.enabled) return; if (ref.current.goal > 0) void pushTiles(l.url, currentTiles(ref.current)) } // goal 0 = still loading: never send a default goal
     send()
     const every = window.setInterval(send, 60_000)
     const onVis = () => { if (!document.hidden) send() }
@@ -32,7 +32,8 @@ export function DisplayLinkSection({ data }: { data: DisplayData }) {
   const [msg, setMsg] = useState('')
   const update = (p: Partial<DisplayLink>) => {
     const n = { ...link, ...p }; setLink(n); saveDisplayLink(n)
-    if (p.enabled) void pushTiles(n.url, currentTiles(data)) // send once straight away when switched on
+    if (p.enabled && data.goal > 0) void pushTiles(n.url, currentTiles(data)) // send once straight away when switched on
+    if (p.enabled === false) void pushTiles(link.url, []) // switching off clears the tiles on the display
   }
   return (
     <section className="glass-card flex flex-col gap-3 p-4" aria-label="Desk display">
