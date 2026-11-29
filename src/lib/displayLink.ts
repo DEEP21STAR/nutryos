@@ -30,7 +30,23 @@ export function gymTile(done: number, goal: number): DisplayTile | null {
   return { id: 'gym', label: 'Gym this week', value: `${done}/${goal}`, fill: Math.min(1, done / goal), rgb: done >= goal ? '34d399' : 'a78bfa' }
 }
 
+/** Only this computer or your home network: the numbers can never be sent to the internet. */
+export function isLocalFeedUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+    const h = u.hostname.replace(/^\[|\]$/g, '').toLowerCase()
+    if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h === '::1') return true
+    const m = h.match(/^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/)
+    if (!m) return false
+    const a = Number(m[1]), b = Number(m[2])
+    return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)
+  } catch { return false }
+}
+
+/** An empty list is sent on purpose: it clears stale tiles on the display. */
 export async function pushTiles(baseUrl: string, tiles: DisplayTile[]): Promise<boolean> {
+  if (!isLocalFeedUrl(baseUrl)) return false
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 4000)
     const r = await fetch(baseUrl.replace(/\/+$/, '') + '/push/app', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app: 'nutryos', tiles }), signal: ctl.signal })

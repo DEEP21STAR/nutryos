@@ -18,4 +18,10 @@ test('desk display: off by default, test push sends calories and gym tiles, noth
   const last = posts[posts.length - 1]
   expect(last.app).toBe('nutryos')
   expect(last.tiles.some((t) => t.id === 'kcal')).toBe(true)
+  // a non-local address is refused and nothing is sent
+  const before = posts.length
+  await page.getByLabel('Feed address').fill('https://example.com/feed')
+  await page.getByRole('button', { name: 'Send a test' }).click()
+  await expect(page.getByTestId('display-link-msg')).toContainText('not on this computer')
+  expect(posts.length).toBe(before)
 })
