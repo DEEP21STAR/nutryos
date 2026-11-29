@@ -20,7 +20,6 @@ import { MealTimeline } from '@/components/MealTimeline'
 import { SupportNudge } from '@/components/SupportNudge'
 import { TipsTicker } from '@/components/TipsTicker'
 import { Achievements } from '@/components/Achievements'
-import { TrendsHistory } from '@/components/TrendsHistory'
 import { TabBar, type TabKey } from '@/components/TabBar'
 import { WhetuFooter } from '@/components/WhetuFooter'
 import { SplashScreen } from '@/components/SplashScreen'
@@ -34,6 +33,7 @@ import { hasSeenTour, markTourSeen } from '@/lib/guidance'
 // app after App.tsx itself, and were previously all precached into the main bundle even though
 // most sessions never open Settings, Together mode, or Progress photos. Named exports (not
 // default), so each needs the .then() unwrap — React.lazy only accepts a `{ default }` shape.
+const TrendsHistory = lazy(() => import('@/components/TrendsHistory').then((m) => ({ default: m.TrendsHistory })))
 const VoiceCapture = lazy(() => import('@/components/VoiceCapture').then((m) => ({ default: m.VoiceCapture })))
 const TogetherMode = lazy(() => import('@/components/TogetherMode').then((m) => ({ default: m.TogetherMode })))
 const ProgressPhotos = lazy(() => import('@/components/ProgressPhotos').then((m) => ({ default: m.ProgressPhotos })))
@@ -700,7 +700,9 @@ export default function App() {
           <div className="flex min-w-0 flex-col">
           {/* Phase 5, Trends & History — real weekly calorie bar chart + weight trend (or its
               honest empty state). */}
-          <TrendsHistory userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
+          <Suspense fallback={<ScreenFallback />}>
+            <TrendsHistory userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
+          </Suspense>
           {/* Progress photos — private timeline + before/after compare + share, its own
               top-level section matching Achievements/TrendsHistory's pattern. */}
           {userId && (
