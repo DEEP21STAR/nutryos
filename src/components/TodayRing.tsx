@@ -2,6 +2,8 @@ import { RadialProgress } from '@/components/RadialProgress'
 import { CountUp } from '@/components/CountUp'
 import type { MacroTotals, Goals } from '@/lib/types'
 
+const BEZEL_TICKS = 72
+
 export const MACRO_COLORS = { protein: '#f472b6', fat: '#fbbf24', carbs: '#60a5fa', fiber: '#84cc16', sugar: '#f87171' } as const
 
 /**
@@ -63,6 +65,34 @@ export function TodayRing({
           opacity: 0.55,
         }}
       />
+      {/* Dial bezel: 72 ticks around the ring, lit up to today's calorie progress, with a slow running glint. */}
+      <svg
+        aria-hidden
+        className="ux-bezel pointer-events-none absolute"
+        style={{ inset: -18, width: 296, height: 296, color: ringColor }}
+        viewBox="0 0 296 296"
+      >
+        {Array.from({ length: BEZEL_TICKS }, (_, i) => {
+          const ang = (i / BEZEL_TICKS) * Math.PI * 2 - Math.PI / 2
+          const major = i % 6 === 0
+          const r1 = major ? 136 : 140
+          const r2 = 147
+          const lit = i < Math.min(BEZEL_TICKS, Math.round((Math.max(0, caloriePct) / 100) * BEZEL_TICKS))
+          return (
+            <line
+              key={i}
+              className={lit ? 'ux-tick ux-tick-lit' : 'ux-tick'}
+              style={{ ['--i' as string]: i }}
+              x1={148 + Math.cos(ang) * r1}
+              y1={148 + Math.sin(ang) * r1}
+              x2={148 + Math.cos(ang) * r2}
+              y2={148 + Math.sin(ang) * r2}
+              strokeWidth={major ? 2.4 : 1.4}
+              strokeLinecap="round"
+            />
+          )
+        })}
+      </svg>
       <div aria-hidden className="ux-ring-sweep pointer-events-none absolute rounded-full" style={{ inset: -6 }} />
       <RadialProgress
         percent={caloriePct}
@@ -110,7 +140,7 @@ export function TodayRing({
         </span>
       </div>
     </div>
-    <ul data-tour="macros" className="mx-auto mt-4 flex max-w-md flex-wrap items-stretch justify-center gap-2 px-4" aria-label="Macros logged today">
+    <ul data-tour="macros" className="mx-auto mt-7 flex max-w-md flex-wrap items-stretch justify-center gap-2 px-4" aria-label="Macros logged today">
       {macros.map((m) => (
         <li
           key={m.key}
