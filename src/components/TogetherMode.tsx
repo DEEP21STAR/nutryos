@@ -152,8 +152,8 @@ export function TogetherMode({
   const hasRealOthers = realMembers.length > 0
 
   return (
-    <section className="mt-6 px-4">
-      <div className="mb-2 flex items-center gap-2">
+    <section className="mt-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+      <div className="mb-2 flex items-center gap-2 lg:col-span-2">
         <h2 className="text-subtitle text-text-primary">Together Mode</h2>
         {!hasRealOthers && (
           <span className="rounded-full bg-accent-energy/15 px-2 py-0.5 text-caption font-semibold text-accent-energy ring-1 ring-accent-energy/30">
@@ -162,6 +162,7 @@ export function TogetherMode({
         )}
       </div>
 
+      <div className="lg:col-start-1 lg:row-start-2">
       {householdLoaded && userId && (
         <HouseholdCard
           household={household}
@@ -193,7 +194,10 @@ export function TogetherMode({
           </button>
         </div>
       )}
+      </div>
 
+      {/* Right column on desktop: challenge picker, podium, list */}
+      <div className="lg:col-start-2 lg:row-span-2 lg:row-start-2">
       {/* Challenge tabs */}
       <div className="mb-3 flex gap-2">
         {CHALLENGES.map((c) => (
@@ -235,11 +239,14 @@ export function TogetherMode({
           )}
         </>
       )}
+      </div>
 
-      <PrivacySettings
-        settings={{ shareLevel: effectiveShareLevel, displayName: effectiveDisplayName }}
-        onChange={updateSettings}
-      />
+      <div className="lg:col-start-1 lg:row-start-3">
+        <PrivacySettings
+          settings={{ shareLevel: effectiveShareLevel, displayName: effectiveDisplayName }}
+          onChange={updateSettings}
+        />
+      </div>
     </section>
   )
 }
@@ -390,8 +397,15 @@ function PodiumSlot({ entry, rank, unit }: { entry: LeaderboardEntry; rank: numb
         {entry.value} {unit}
       </span>
       <div
-        className="flex w-full items-center justify-center rounded-t-sm text-title font-semibold"
-        style={{ height, backgroundColor: `${color}33`, boxShadow: `inset 0 0 0 1px ${color}80`, color }}
+        data-testid="podium-plinth"
+        className={cn('pod-plinth flex w-full items-center justify-center rounded-t-md text-title font-semibold', rank === 1 && 'pod-plinth-first')}
+        style={{
+          height,
+          color,
+          backgroundImage: `linear-gradient(180deg, ${color}55, ${color}14 70%, transparent)`,
+          boxShadow: `inset 0 0 0 1px ${color}80, inset 0 2px 0 ${color}cc${rank === 1 ? `, 0 0 22px 1px ${color}55` : ''}`,
+          animationDelay: `${(rank - 1) * 0.12}s`,
+        }}
       >
         {rank}
       </div>

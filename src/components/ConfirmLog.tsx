@@ -9,7 +9,7 @@ import { GoalImpact } from '@/components/GoalImpact'
 import { applyEatingOutAdjustment, findRepeatVisitSuggestion } from '@/lib/eatingOutAdjustment'
 import { DAILY_VALUES, percentDV } from '@/lib/micronutrients'
 import { isPremiumUnlocked } from '@/lib/premium'
-import { badgeLabel, canLogMeal, itemNeedsNumbers, itemsNeedingNumbers } from '@/lib/mealGuards'
+import { badgeLabel, canLogMeal, isChainPublished, itemNeedsNumbers, itemsNeedingNumbers } from '@/lib/mealGuards'
 import { bigMealNote, checkPortion, kcalRange, suggestedGrams } from '@/lib/portionGuard'
 import { estimateMacrosViaCloud, getCloudAiOptIn, setCloudAiOptIn } from '@/lib/cloudAi'
 import { itemFromAiEstimate } from '@/lib/resolveFoodItems'
@@ -407,8 +407,8 @@ export function ConfirmLog({
             {/* Provenance badge (Phase 1): where these numbers came from, or "Needs numbers". */}
             {item.name.trim().length > 0 && <SourceBadge item={item} />}
 
-            {/* A clearly implausible weight (a photo guess) is called out with a one-tap fix. Barcode and typed items are exact, so they are not second-guessed. */}
-            {item.source !== 'barcode' && item.source !== 'user' && (() => {
+            {/* A clearly implausible weight (a photo guess) is called out with a one-tap fix. Barcode, typed and chain-published (Subway NZ table) items are exact, so they are not second-guessed. */}
+            {item.source !== 'barcode' && item.source !== 'user' && !isChainPublished(item) && (() => {
               const v = checkPortion(item.name, item.estimatedGrams)
               if (!v) return null
               return (
@@ -426,7 +426,7 @@ export function ConfirmLog({
             {itemNeedsNumbers(item) && (
               <div data-testid="needs-numbers" className="mt-2 flex flex-col gap-2 rounded-sm bg-accent-energy/10 p-2.5 ring-1 ring-accent-energy/30">
                 <p className="text-caption text-accent-energy">
-                  We couldn't find numbers for this. Type the kcal and macros below, or estimate them.
+                  I don't know {item.name.trim() ? `"${item.name.trim()}"` : 'this food'} yet. Estimate it with AI (sends only the food name and weight, never your voice), or type the kcal and macros below.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -586,7 +586,7 @@ export function ConfirmLog({
           </span>
         </div>
         {(() => {
-          const estimated = items.some((it) => it.name.trim() && it.source !== 'barcode' && it.source !== 'user')
+          const estimated = items.some((it) => it.name.trim() && it.source !== 'barcode' && it.source !== 'user' && !isChainPublished(it))
           const range = estimated ? kcalRange(totals.calories) : null
           const big = bigMealNote(totals.calories)
           if (!range && !big) return null

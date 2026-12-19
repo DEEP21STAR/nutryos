@@ -25,7 +25,7 @@ export function HealthyScoreGauge({ totals, goals, todaysMeals }: { totals: Macr
   return (
     <button
       onClick={() => setExpanded((v) => !v)}
-      className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col items-stretch gap-2 p-3 text-left"
+      className="glass-card card-tone card-tone-health mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col items-stretch gap-2 p-3 text-left"
       aria-expanded={expanded}
     >
       <div className="flex items-center gap-3">

@@ -106,3 +106,69 @@ test('tab bar is opaque enough: background alpha >= 0.9 and blurred backdrop', a
   expect(info.alpha, info.bg).toBeGreaterThanOrEqual(0.9)
   expect(info.filter).toContain('blur')
 })
+
+test('desktop Today: hero column (ring + Log a meal) stays in view while the cards scroll; section labels group the stack', async ({ app: page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openToday(page)
+  await expect(page.getByTestId('section-eyebrow')).toHaveCount(2)
+  // "Today at a glance": four tiles with the real numbers from the mocked goals row (2200 kcal / 140 g).
+  await expect(page.getByTestId('today-glance')).toBeVisible()
+  await expect(page.getByTestId('glance-left')).toContainText('2,200')
+  await expect(page.getByTestId('glance-protein')).toContainText('140')
+  await page.evaluate(() => window.scrollTo(0, 650))
+  await page.waitForTimeout(500)
+  const box = await page.locator('.today-hero-col').evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return { top: r.top, bottom: r.bottom, vh: window.innerHeight }
+  })
+  expect(box.top).toBeGreaterThanOrEqual(0)
+  expect(box.top).toBeLessThan(120) // pinned near the top, not scrolled away
+  expect(box.bottom).toBeGreaterThan(300)
+})
+
+test('Today cards carry their colour identity (edge light) so the stack is not one flat grey', async ({ app: page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openToday(page)
+  const tones = await page.evaluate(() =>
+    [...document.querySelectorAll('.card-tone')].map((el) => getComputedStyle(el).getPropertyValue('--tone').trim()),
+  )
+  expect(tones.length).toBeGreaterThanOrEqual(5)
+  expect(new Set(tones).size).toBeGreaterThanOrEqual(3) // pink, violet, blue, green
+  // The edge light is actually painted (a background-image), not a dead class name.
+  const painted = await page.locator('.card-tone').first().evaluate((el) => getComputedStyle(el).backgroundImage)
+  expect(painted).toContain('linear-gradient')
+})
+
+test('Today at a glance: right under the ring on a phone (first screen), top of the card column on desktop, rendered once', async ({ app: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openToday(page)
+  await expect(page.getByTestId('today-glance')).toHaveCount(1)
+  const ring = await page.locator('[data-tour="ring"]').boundingBox()
+  const glance = await page.getByTestId('today-glance').boundingBox()
+  expect(glance!.y).toBeGreaterThan(ring!.y + ring!.height - 20) // below the ring
+  expect(glance!.y).toBeLessThan(844) // inside the first screen
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.waitForTimeout(400)
+  await expect(page.getByTestId('today-glance')).toHaveCount(1) // moved, not duplicated
+  const g2 = await page.getByTestId('today-glance').boundingBox()
+  const ring2 = await page.locator('[data-tour="ring"]').boundingBox()
+  expect(g2!.x).toBeGreaterThan(ring2!.x + ring2!.width) // right-hand column
+})
+
+test('My gym: an empty weekly-volume chart says what fills it instead of showing blank bars', async ({ app: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openToday(page)
+  await expect(page.getByTestId('gym-vol-empty')).toBeVisible()
+  await expect(page.getByTestId('gym-vol-empty')).toContainText('Finish a strength session')
+  await expect(page.getByTestId('gym-vol-peak')).toHaveCount(0)
+})
+
+test('desktop Today at 1280x800: the stuck hero column keeps "Log a meal" above the tab bar', async ({ app: page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await openToday(page)
+  await page.evaluate(() => window.scrollTo(0, 650))
+  await page.waitForTimeout(400)
+  const btn = await page.getByRole('button', { name: /log a meal/i }).first().boundingBox()
+  const tab = await page.locator('nav').last().boundingBox()
+  expect(btn!.y + btn!.height).toBeLessThanOrEqual(tab!.y)
+})

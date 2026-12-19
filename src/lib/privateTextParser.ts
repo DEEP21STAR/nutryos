@@ -1,6 +1,8 @@
 import { bestFuzzyMatch, normalizeTokens } from '@/lib/fuzzyMatch'
 import { loadCuratedFoods, type CuratedFood } from '@/lib/curatedFoods'
 import type { IdentifiedItem } from '@/lib/ollamaVision'
+import { matchChainFood } from '@/lib/chainFoods'
+import { SUBWAY_NZ_SUBS } from '@/data/subwayNz'
 
 /**
  * Private, deterministic text -> items parser (NUTRYOS Phase 2). No network, no model: typed text and
@@ -270,6 +272,27 @@ function resolveGrams(
   return { grams: round(qty * perLabelUnit), basis: 'serving-count' }
 }
 
+/**
+ * A Subway order is one item even though it is full of connectors: "footlong chicken classic with double
+ * meat on italian herbs bread". Inside a clause that names Subway or a Subway size, "with / to / in" must
+ * not split it, and neither must the "and" inside Subway's own sub names ("chicken and bacon ranch").
+ */
+function protectChainOrders(s: string): string {
+  const mask = (m: string) => m.replace(connectorRe, (w) => `${w[0]}${ZW}${w.slice(1)}`)
+  let out = s.replace(/\b(?:sub\s?way|foot\s?long|(?:6|six|12|twelve)[- ]inch)\b[^,;.]*/g, (clause) =>
+    clause.replace(/\b(with|to|in)\b/g, (w) => `${w[0]}${ZW}${w.slice(1)}`),
+  )
+  // "Italian herbs and cheese bread" is one bread, not two foods.
+  out = out.replace(/\bherbs?\s+and\s+cheese\b/g, mask)
+  for (const sub of SUBWAY_NZ_SUBS) {
+    const spoken = sub.name.toLowerCase().replace(/[®™]/g, '').replace(/&/g, ' and ').replace(/\s+/g, ' ').trim()
+    if (!/\band\b/.test(spoken)) continue
+    const re = new RegExp(`\\b${spoken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')}\\b`, 'g')
+    out = out.replace(re, mask)
+  }
+  return out
+}
+
 function preprocess(text: string, foods: readonly CuratedFood[]): string {
   let s = text
     .toLowerCase()
@@ -285,6 +308,7 @@ function preprocess(text: string, foods: readonly CuratedFood[]): string {
   for (const re of protectedAliasRes(foods)) {
     s = s.replace(re, (m) => m.replace(connectorRe, (w) => `${w[0]}${ZW}${w.slice(1)}`))
   }
+  s = protectChainOrders(s)
   return s
 }
 
@@ -329,7 +353,12 @@ export function parsePrivateText(text: string, foods: readonly CuratedFood[], op
     if (phrase.length < 2 || !/[a-z]{2}/.test(phrase)) continue
 
     const match = normalizeTokens(phrase).length > 0 ? bestFuzzyMatch(phrase, foods, undefined, opts.fromSpeech === true) : null
-    const { grams, basis } = resolveGrams(match?.item ?? null, q.qty, q.unit, q.article)
+    let { grams, basis } = resolveGrams(match?.item ?? null, q.qty, q.unit, q.article)
+    // "two Subway footlongs": a counted chain order scales the published weight, so the count is never silently dropped.
+    if (!match && grams === 0 && q.unit === null && q.qty !== null && q.qty > 0) {
+      const chain = matchChainFood(phrase)
+      if (chain) { grams = round(chain.grams * q.qty); basis = 'serving-count' }
+    }
     out.push({
       // The matched alias, so the resolver (which re-matches by name, without sound-alike tolerance)
       // lands on the same food this parser already chose.

@@ -21,6 +21,9 @@ import { SupportNudge } from '@/components/SupportNudge'
 import { DisplayPush } from '@/components/DisplayLinkSection'
 import { TipsTicker } from '@/components/TipsTicker'
 import { Achievements } from '@/components/Achievements'
+import { SectionEyebrow } from '@/components/SectionEyebrow'
+import { TodayGlance } from '@/components/TodayGlance'
+import { useIsDesktop } from '@/lib/useIsDesktop'
 import { TabBar, type TabKey } from '@/components/TabBar'
 import { WhetuFooter } from '@/components/WhetuFooter'
 import { SplashScreen } from '@/components/SplashScreen'
@@ -136,6 +139,7 @@ export default function App() {
   const [userId, setUserId] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
   const [showSplash, setShowSplash] = useState(true)
+  const isDesktop = useIsDesktop()
   // null = still loading (or genuinely not onboarded yet); DEFAULT_GOALS is only ever used as a
   // placeholder while this resolves, never persisted or shown as if it were the real target.
   const [goals, setGoals] = useState<Goals | null>(null)
@@ -594,13 +598,15 @@ export default function App() {
   // extracted into a nested component function (a real, easy-to-miss anti-pattern) — that would
   // redefine a new component type on every App render, remounting the whole tree (and every
   // child's own internal state, e.g. mid-capture UI) any time meals/goals/etc. change.
+  // "Today at a glance" renders once: under the ring on phones, at the top of the card column on desktop.
+  const glanceEl = <TodayGlance totals={totals} goals={goals ?? DEFAULT_GOALS} caloriesBurned={caloriesBurned} mealCount={meals.length} />
   return (
     <>
       {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
       {needsOnboarding ? (
         <OnboardingWizard onComplete={handleOnboardingComplete} />
       ) : (
-        <div className={`relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-hidden ${activeTab === 'together' ? '' : 'lg:max-w-5xl'} pb-[calc(12rem+env(safe-area-inset-bottom,0px))] text-text-primary`}>
+        <div className={`relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-clip lg:max-w-5xl pb-[calc(12rem+env(safe-area-inset-bottom,0px))] text-text-primary`}>
       {/* Ambient background glow — subtle, static, sits behind everything. Starfield canvas
           (index.html) now shows through here — Phase 1's "no particles" scope was revised. */}
       <div aria-hidden className="ux-mesh" />
@@ -657,8 +663,10 @@ export default function App() {
       <main className="flex flex-col">
       {activeTab === 'today' && (
         <div className="flex flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-4">
-          <div className="flex min-w-0 flex-col">
+          <div className="today-hero-col flex min-w-0 flex-col">
+          <div className="today-hero-ring">
           <TodayRing totals={totals} goals={goals ?? DEFAULT_GOALS} caloriesBurned={caloriesBurned} />
+          </div>
           {goals && whatNextLine(totals, goals, caloriesBurned, meals.length) && (
             <p className="mx-auto mt-3 max-w-md px-4 text-center text-body text-text-secondary">
               {whatNextLine(totals, goals, caloriesBurned, meals.length)}
@@ -666,6 +674,7 @@ export default function App() {
           )}
           {/* Meals + empty-state "Log a meal" CTA sit directly under the ring (reorder only) so the
               primary action isn't the 4th card down. */}
+          {!isDesktop && glanceEl}
           <MyFoodsChips refreshKey={meals.length} onQuickLog={handleQuickLog} />
           <div data-tour="timeline">
             <MealTimeline meals={meals} onAddMeal={() => setStage('mode-select')} />
@@ -680,10 +689,13 @@ export default function App() {
               (see HealthyScoreGauge.tsx's own header comment for why). */}
           </div>
           <div className="flex min-w-0 flex-col">
+          {isDesktop && glanceEl}
           <HealthyScoreGauge totals={totals} goals={goals ?? DEFAULT_GOALS} todaysMeals={meals} />
           <StreakBanner userId={userId} todaysMealCount={meals.length} displayName={displayName} />
+          <SectionEyebrow tone="energy">Move</SectionEyebrow>
           <WorkoutTracker userId={userId} onBurnedChange={setCaloriesBurned} displayName={displayName} />
           <StrengthLog userId={userId} />
+          <SectionEyebrow tone="water">Fuel &amp; habits</SectionEyebrow>
           <WaterTracker />
           <HabitStreaks userId={userId} todaysMealCount={meals.length} />
           <SupportNudge todaysMealCount={meals.length} />

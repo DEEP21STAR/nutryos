@@ -114,12 +114,16 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
         {step === 'welcome' && (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
             <div
-              className="grid h-16 w-16 place-items-center rounded-full"
-              style={{ background: 'rgb(0 229 160 / 0.12)', boxShadow: '0 0 24px 4px var(--glow-health)' }}
+              className="onb-target grid h-24 w-24 place-items-center rounded-full"
+              style={{ background: 'rgb(0 229 160 / 0.10)', boxShadow: '0 0 32px 6px var(--glow-health)' }}
+              aria-hidden
             >
-              <span className="text-3xl" aria-hidden>
-                🎯
-              </span>
+              <svg viewBox="0 0 100 100" className="h-full w-full">
+                <circle className="onb-ring onb-ring-1" pathLength="100" cx="50" cy="50" r="42" />
+                <circle className="onb-ring onb-ring-2" pathLength="100" cx="50" cy="50" r="28" />
+                <circle className="onb-ring onb-ring-3" pathLength="100" cx="50" cy="50" r="14" />
+                <circle className="onb-core" cx="50" cy="50" r="5" />
+              </svg>
             </div>
             <h1 className="text-title">Let's set your goals</h1>
             <p className="max-w-xs text-body text-text-tertiary">

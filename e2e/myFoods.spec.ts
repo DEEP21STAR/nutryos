@@ -26,6 +26,13 @@ test('15 My Foods chips each show an image or an icon, none broken; CC BY-SA cre
   const chips = page.getByTestId('my-food-chip')
   await expect(chips.first()).toBeVisible()
   expect(await chips.count()).toBeGreaterThanOrEqual(8)
+  // Thumbs are loading="lazy": bring every chip into view first so off-screen images get their chance to load
+  // (the glance tiles now sit above the chips on a phone). A still-broken image after that is a real failure.
+  const n = await chips.count()
+  for (let i = 0; i < n; i++) await chips.nth(i).scrollIntoViewIfNeeded()
+  await expect
+    .poll(() => page.evaluate(() => [...document.querySelectorAll('[data-testid="my-food-chip"] img')].every((im) => (im as HTMLImageElement).complete)), { timeout: 8000 })
+    .toBe(true)
   // every thumb is either an <img> that decoded (naturalWidth > 0) or the bundled icon
   const bad = await page.evaluate(() =>
     [...document.querySelectorAll('[data-testid="my-food-chip"]')].filter((c) => {

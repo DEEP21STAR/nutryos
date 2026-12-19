@@ -35,7 +35,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
   const setG = (n: number) => { const g = Math.min(7, Math.max(1, n)); setGoal(g); saveWeekGoal(g) }
 
   return (
-    <section aria-label="My gym" className="glass-card mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-4 p-4" data-testid="gym-hub">
+    <section aria-label="My gym" className="glass-card card-tone card-tone-violet mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-4 p-4" data-testid="gym-hub">
       <div className="flex items-center gap-4">
         <svg width="64" height="64" viewBox="0 0 64 64" role="img" aria-label={`${done} of ${goal} sessions this week`}>
           <circle cx="32" cy="32" r={R} fill="none" stroke="rgba(255,255,255,.1)" strokeWidth="6" />
@@ -46,7 +46,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
           <div className="text-body font-semibold">My gym</div>
           {(name || next) && <div className="text-caption text-text-secondary" data-testid="gym-greeting">{name ? `Kia ora, ${name}.` : 'Kia ora.'}{next ? ` Next up: ${next.name}.` : ''}</div>}
           <div className="text-caption text-text-secondary">{done >= goal ? 'Week goal hit. Nice work.' : `${goal - done} more session${goal - done === 1 ? '' : 's'} to hit this week's goal`}</div>
-          <div className="mt-1 flex items-center gap-1 text-caption text-text-tertiary"><Flame size={14} aria-hidden="true" style={{ color: streak ? '#fb923c' : undefined }} />{streak ? `${streak}-week streak` : 'Start a streak this week'}</div>
+          <div className="mt-1 flex items-start gap-1 text-caption text-text-tertiary"><Flame size={14} aria-hidden="true" className="mt-0.5 shrink-0" style={{ color: streak ? '#fb923c' : undefined }} />{streak ? `${streak}-week streak` : 'Start a streak this week'}</div>
         </div>
         <div className="flex items-center rounded-full border border-white/10" role="group" aria-label="Sessions per week goal">
           <button type="button" aria-label="Fewer sessions per week" className="min-h-11 min-w-11 text-text-secondary" onClick={() => setG(goal - 1)}>−</button>
@@ -55,11 +55,19 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
       </div>
 
       <div>
-        <div className="mb-1 text-caption text-text-tertiary">Weekly volume, last 8 weeks</div>
-        <div className="flex h-14 items-end gap-1.5" role="img" aria-label={`Weekly volume in kilograms, oldest first: ${vol.join(', ')}`}>
+        <div className="mb-1 flex items-baseline justify-between text-caption text-text-tertiary">
+          <span>Weekly volume, last 8 weeks</span>
+          {vol.some((v) => v > 0) && <span data-testid="gym-vol-peak">peak {Math.round(Math.max(...vol)).toLocaleString()} kg</span>}
+        </div>
+        <div className="relative flex h-14 items-end gap-1.5" role="img" aria-label={`Weekly volume in kilograms, oldest first: ${vol.join(', ')}`}>
           {vol.map((v, i) => (
             <div key={i} className="flex-1 rounded-t" style={{ height: `${Math.max(6, (v / max) * 100)}%`, background: i === vol.length - 1 ? GYM : 'rgba(52,211,153,.35)', opacity: v ? 1 : 0.35, transition: calm ? 'none' : 'height .8s cubic-bezier(.16,1,.3,1)' }} />
           ))}
+          {!vol.some((v) => v > 0) && (
+            <p data-testid="gym-vol-empty" className="pointer-events-none absolute inset-0 flex items-center justify-center text-center text-caption text-text-secondary">
+              Finish a strength session to start your weekly bars
+            </p>
+          )}
         </div>
       </div>
 

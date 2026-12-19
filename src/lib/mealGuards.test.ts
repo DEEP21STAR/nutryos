@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeLabel, canLogMeal, itemNeedsNumbers } from '@/lib/mealGuards'
+import { badgeLabel, canLogMeal, isChainPublished, itemNeedsNumbers } from '@/lib/mealGuards'
 import type { FoodItem } from '@/lib/types'
 
 const item = (over: Partial<FoodItem>): FoodItem => ({
@@ -38,5 +38,16 @@ describe('mealGuards', () => {
     expect(badgeLabel(item({ source: 'my-foods' }))).toBe('My Foods')
     expect(badgeLabel(item({ calories: 0, source: 'unresolved' }))).toBe('Needs numbers')
     expect(badgeLabel(item({ source: undefined, offCode: undefined }))).toBe('Saved meal')
+  })
+})
+
+describe('chain-published items (Subway NZ)', () => {
+  const chainItem = { ...item({ source: 'curated' }), sourceRef: 'Subway NZ nutrition guide, October 2025 · footlong = 6-inch values doubled' }
+  it('get their own badge instead of "NZ/AU food table"', () => {
+    expect(badgeLabel(chainItem)).toBe('Subway NZ official')
+  })
+  it('are recognised, and ordinary curated items are not', () => {
+    expect(isChainPublished(chainItem)).toBe(true)
+    expect(isChainPublished(item({ source: 'curated' }))).toBe(false)
   })
 })

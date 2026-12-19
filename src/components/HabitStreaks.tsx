@@ -155,7 +155,7 @@ export function HabitStreaks({ userId, todaysMealCount }: { userId: string | nul
   }
 
   return (
-    <div className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4" data-testid="habit-streaks">
+    <div className="glass-card card-tone card-tone-health mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4" data-testid="habit-streaks">
       <div className="flex items-center justify-between">
         <span className="text-body font-semibold">Healthy habits</span>
         <span className="text-caption text-text-tertiary">Streaks, no pressure</span>

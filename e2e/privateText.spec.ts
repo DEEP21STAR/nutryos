@@ -86,3 +86,24 @@ test('text the parser cannot read stays in the box with a note (no chat) and "Ad
   await expect(page.getByRole('button', { name: 'Add by hand' })).toBeEnabled()
   expect(seen.functionCalls).toBe(0)
 })
+
+test("Subway order (Deep's real voice phrase) resolves to Subway's own numbers on the confirm screen, offline, no AI", async ({ app: page }, info) => {
+  const seen = watch(page)
+  await typeAndSend(page, 'Subway Footlong Chicken Classic Double Meat on the Italian Herbs Bread')
+
+  await expect(page.getByRole('heading', { name: 'Confirm meal' })).toBeVisible()
+  // One row, named as a Subway footlong, with real numbers and a provenance badge: not "Needs numbers".
+  await expect(page.getByTestId('needs-numbers')).toHaveCount(0)
+  await expect(page.getByText('Subway Footlong Chicken Classic, double meat').first()).toBeVisible()
+  await expect(page.getByText('1214').first()).toBeVisible() // 2*481 + 2*126 kcal, from Subway NZ's Oct 2025 table
+  await expect(page.getByTestId('source-badge')).toContainText('Subway NZ official')
+  // Its weights are Subway's printed values, so the generic "guessed from a photo" range must not appear.
+  await expect(page.getByText('weights guessed from a photo')).toHaveCount(0)
+  await expect(page.getByTestId('portion-note')).toHaveCount(0) // and it is not judged as a "piece of meat"
+  await expect(page.getByRole('button', { name: 'Log this meal' })).toBeEnabled()
+  expect(seen.functionCalls).toBe(0) // resolved on-device: nothing sent to the cloud AI
+  if (SHOTS) {
+    mkdirSync(SHOTS, { recursive: true })
+    await page.screenshot({ path: `${SHOTS}/subway_confirm_${engine(info.project.name)}.png` })
+  }
+})

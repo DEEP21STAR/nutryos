@@ -79,7 +79,7 @@ export function TrendsHistory({ userId, goals, displayName }: { userId: string |
   return (
     <section className="mt-6 px-4">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-subtitle text-text-primary">Trends & History</h2>
+        <h2 className="section-head section-head-gold">Trends & History</h2>
         {historyMeals && historyMeals.length > 0 && (
           <button
             onClick={() => setShowRecap(true)}
@@ -151,7 +151,16 @@ function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
   const goal = data[0]?.goal ?? 0
   return (
     <div className="w-full">
-      <div className="h-48 w-full">
+      <div className="relative h-48 w-full">
+      {!data.some((d) => d.hasData) && (
+        // Empty week: say what fills this chart. Text only — never draws invented bars.
+        <p
+          data-testid="trends-empty-hint"
+          className="pointer-events-none absolute left-14 right-3 top-1/2 z-10 -translate-y-1/2 rounded-full border border-white/10 bg-bg-secondary/80 px-4 py-2 text-center text-caption text-text-secondary backdrop-blur-sm"
+        >
+          Log a meal to start your week
+        </p>
+      )}
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
           <defs>

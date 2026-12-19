@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { RadialProgress } from '@/components/RadialProgress'
 import { CountUp } from '@/components/CountUp'
 import type { MacroTotals, Goals } from '@/lib/types'
 
 const BEZEL_TICKS = 72
+/** Calorie progress (% of today's goal) at which the "goal reached" shockwave fires. */
+const GOAL_ZONE_PCT = 90
 
 export const MACRO_COLORS = { protein: '#f472b6', fat: '#fbbf24', carbs: '#60a5fa', fiber: '#84cc16', sugar: '#f87171' } as const
 
@@ -42,6 +45,14 @@ export function TodayRing({
   const remaining = Math.max(0, effectiveGoal - totals.calories)
   const remainingPct = (remaining / effectiveGoal) * 100
   const ringColor = ringColorForRemaining(remainingPct)
+  // "Goal reached" moment: fires once each time progress CROSSES into the goal zone while the
+  // screen is open (never on first paint). State is adjusted during render, not in an effect.
+  const [prevPct, setPrevPct] = useState(caloriePct)
+  const [pulseKey, setPulseKey] = useState(0)
+  if (prevPct !== caloriePct) {
+    setPrevPct(caloriePct)
+    if (prevPct < GOAL_ZONE_PCT && caloriePct >= GOAL_ZONE_PCT) setPulseKey((k) => k + 1)
+  }
   // Gradient only while the ring is in its normal (healthy) state — amber/crimson warning colours
   // stay solid so the low-remaining signal is not diluted.
   const isHealthy = ringColor === 'var(--color-accent-health)'
@@ -94,12 +105,22 @@ export function TodayRing({
         })}
       </svg>
       <div aria-hidden className="ux-ring-sweep pointer-events-none absolute rounded-full" style={{ inset: -6 }} />
+      {pulseKey > 0 && (
+        <div
+          key={pulseKey}
+          aria-hidden
+          data-testid="ring-goal-pulse"
+          className="ring-goal-pulse pointer-events-none absolute rounded-full"
+          style={{ inset: -6, borderColor: '#00e5a0', color: '#00e5a0' }}
+        />
+      )}
       <RadialProgress
         percent={caloriePct}
         color={ringColor}
         gradient={isHealthy ? ['var(--ux-accent-a)', 'var(--ux-accent-b)'] : undefined}
         size={260}
         strokeWidth={16}
+        cap
       />
       <div className="absolute" style={{ inset: 30 }}>
         <RadialProgress
@@ -108,6 +129,7 @@ export function TodayRing({
           size={200}
           strokeWidth={10}
           glow={false}
+          cap
         />
       </div>
       <div className="absolute" style={{ inset: 56 }}>
@@ -117,6 +139,7 @@ export function TodayRing({
           size={148}
           strokeWidth={9}
           glow={false}
+          cap
         />
       </div>
       <div className="absolute" style={{ inset: 80 }}>
@@ -126,9 +149,10 @@ export function TodayRing({
           size={100}
           strokeWidth={8}
           glow={false}
+          cap
         />
       </div>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
+      <div className="ring-centre-labels absolute inset-0 flex flex-col items-center justify-center">
         <span className="ux-hero-number text-display">
           <CountUp value={totals.calories} decimals={0} className="text-display" />
         </span>

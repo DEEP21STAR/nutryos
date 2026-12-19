@@ -54,7 +54,7 @@ export function WorkoutTracker({
 
   if (tableMissing) {
     return (
-      <div className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-1 p-4">
+      <div className="glass-card card-tone card-tone-energy mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-1 p-4">
         <p className="text-caption text-text-tertiary">
           Workout logging isn't set up in the database yet — run{' '}
           <code className="text-text-secondary">supabase/migrations/0008_workout_logs.sql</code> in the Supabase SQL
@@ -68,7 +68,7 @@ export function WorkoutTracker({
 
   return (
     <>
-      <div className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
+      <div className="glass-card card-tone card-tone-energy mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Flame size={18} style={{ color: WORKOUT_COLOR, filter: `drop-shadow(0 0 5px ${WORKOUT_COLOR})` }} />

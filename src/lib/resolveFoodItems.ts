@@ -1,5 +1,6 @@
 import { lookupFoodMacros, scaleToPortion, type OffMacros } from '@/lib/openFoodFacts'
 import { matchCuratedFood, type CuratedFood } from '@/lib/curatedFoods'
+import { matchChainFood, type ChainMatch } from '@/lib/chainFoods'
 import { matchMyFood, type MyFood } from '@/lib/myFoods'
 import { estimateMacrosViaCloud, getCloudAiOptIn, type AiEstimate } from '@/lib/cloudAi'
 import type { FuzzyMatch } from '@/lib/fuzzyMatch'
@@ -23,6 +24,8 @@ import type { IdentifiedItem } from '@/lib/ollamaVision'
 export interface ResolveDeps {
   myFoods: (query: string) => FuzzyMatch<MyFood> | null
   curated: (query: string) => Promise<FuzzyMatch<CuratedFood> | null>
+  /** Branded chain foods computed from the chain's own published nutrition data (Subway NZ). */
+  chain?: (query: string) => ChainMatch | null
   off: (query: string) => Promise<OffMacros | null>
   aiEstimate: (items: Array<{ name: string; grams: number }>) => Promise<Array<AiEstimate | null>>
   cloudAiOptIn: () => boolean
@@ -31,6 +34,7 @@ export interface ResolveDeps {
 export const defaultResolveDeps: ResolveDeps = {
   myFoods: (q) => matchMyFood(q),
   curated: matchCuratedFood,
+  chain: matchChainFood,
   off: (q) => lookupFoodMacros(q),
   aiEstimate: estimateMacrosViaCloud,
   cloudAiOptIn: getCloudAiOptIn,
@@ -97,6 +101,22 @@ export async function resolveLocally(item: IdentifiedItem, deps: ResolveDeps): P
     }
   } catch {
     /* My Foods unavailable: carry on down the chain */
+  }
+
+  // 1b. Branded chain food (Subway NZ), computed from the chain's own published table. The user's own
+  // stated grams win; otherwise the full computed serving is used.
+  try {
+    const chain = deps.chain?.(query)
+    if (chain) {
+      const grams = validGrams(item.estimatedGrams) ? item.estimatedGrams : chain.grams
+      return buildItem(chain.name, grams, per100gToOff(chain.per100g, chain.name), {
+        source: 'curated',
+        confidence: chain.confidence,
+        sourceRef: chain.sourceRef,
+      })
+    }
+  } catch {
+    /* chain table failed: carry on */
   }
 
   // 2. Curated NZ/AU table

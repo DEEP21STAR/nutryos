@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { SPLASH_CATEGORIES } from '@/lib/splashCategories'
 import { playBrandChime } from '@/lib/chime'
 import { getCachedDisplayName } from '@/lib/displayNameCache'
+import { SplashAurora } from '@/components/SplashAurora'
 
 const INTRO_SEEN_KEY = 'nutrios.introSeen.v1'
 
@@ -282,8 +283,9 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
           'radial-gradient(ellipse 70% 55% at 50% 42%, rgb(0 229 160 / 0.14) 0%, rgb(139 92 246 / 0.07) 45%, transparent 75%)',
       }}
     >
+      <SplashAurora />
       <div ref={introStampRef} data-testid="splash-greeting" className="absolute z-10 flex flex-col items-center gap-4 px-6" style={{ opacity: 0 }}>
-        <div className="flex items-center justify-center" style={{ width: 72, height: 72 }}>
+        <div data-splash-anchor className="flex items-center justify-center" style={{ width: 72, height: 72 }}>
           <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', filter: `drop-shadow(0 0 18px ${RING_COLOR})` }}>
             <circle cx="50" cy="50" r="38" fill="none" stroke={RING_COLOR} strokeWidth="9" />
           </svg>
@@ -424,7 +426,13 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
             S
           </span>
         </div>
-        <div className="flex gap-1.5 text-caption font-semibold tracking-[0.3em]">
+        {/* Sized from the viewport so the three phrases always keep a side margin: at 390px the old
+            text-caption + 0.3em tracking measured 386px wide, i.e. touching both screen edges. */}
+        <div
+          data-testid="splash-tagline"
+          className="flex gap-1.5 whitespace-nowrap font-semibold"
+          style={{ fontSize: 'clamp(9px, 2.9vw, 12px)', letterSpacing: '0.22em', paddingLeft: '0.22em' }}
+        >
           {TAGLINE_WORDS.map((word, i) => (
             <span
               key={i}

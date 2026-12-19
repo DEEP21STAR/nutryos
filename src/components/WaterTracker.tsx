@@ -24,7 +24,7 @@ export function WaterTracker() {
 
   const glasses = Math.max(0, Math.ceil((WATER_GOAL_ML - ml) / 250))
   return (
-    <div className="glass-card mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
+    <div className="glass-card card-tone card-tone-water mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Droplet size={18} style={{ color: WATER_COLOR, filter: `drop-shadow(0 0 5px ${WATER_COLOR})` }} />
