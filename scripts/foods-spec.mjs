@@ -243,6 +243,8 @@ export const FOODS = [
   { id: 'muffin-berry', name: 'Berry muffin', cat: 'treat', aliases: ['muffin', 'blueberry muffin', 'berry muffin'], src: 'afcd:F005877', serve: [120, '1 muffin'] },
   { id: 'muffin-choc', name: 'Chocolate chip muffin', cat: 'treat', aliases: ['chocolate muffin', 'chocolate chip muffin'], src: 'afcd:F005882', serve: [120, '1 muffin'] },
   { id: 'scone', name: 'Scone, plain', cat: 'treat', aliases: ['scone'], src: 'afcd:F008173', serve: [60, '1 scone'] },
+  { id: 'scone-fruit', name: 'Scone, fruit', cat: 'treat', aliases: ['fruit scone', 'date scone', 'sultana scone'], src: 'afcd:F008172', serve: [65, '1 scone'] },
+  { id: 'flavoured-milk-choc', name: 'Chocolate milk', cat: 'drink', aliases: ['chocolate milk', 'choc milk'], src: 'afcd:F005587', serve: [300, '1 bottle'] },
   { id: 'doughnut', name: 'Jam doughnut', cat: 'treat', aliases: ['doughnut', 'donut', 'jam doughnut'], src: 'afcd:F003575', serve: [70, '1 doughnut'] },
   { id: 'doughnut-iced', name: 'Iced doughnut', cat: 'treat', aliases: ['iced donut', 'iced doughnut'], src: 'afcd:F003574', serve: [70, '1 doughnut'] },
 

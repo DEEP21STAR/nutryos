@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { prBoard, sessionsThisWeek, weekStart, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import { cycleDay, EMPTY_PLAN, prBoard, progressionHint, sessionsThisWeek, todaysRoutine, weekdayIndex, weekStart, weekStreak, weeklyVolume, type WeekPlan } from '@/lib/gymStats'
 import type { StrengthSession } from '@/lib/strength'
 
 const mk = (iso: string, w = 100, r = 5, name = 'Squat'): StrengthSession => ({ id: iso, startedAt: iso, endedAt: iso, exercises: [{ name, sets: [{ weightKg: w, reps: r, at: iso }] }] })
@@ -72,5 +72,43 @@ describe('nextRoutine ignores empty routines', () => {
     const R = [{ id: 'e', name: 'Empty', exercises: [] as string[] }, { id: 'p', name: 'Push', exercises: ['Bench Press'] }]
     expect(nextRoutine([], R)?.name).toBe('Push')
     expect(nextRoutine([], [{ id: 'e', name: 'Empty', exercises: [] }])).toBeNull()
+  })
+})
+
+describe('weekly plan', () => {
+  const routines = [{ id: 'a' }, { id: 'b' }]
+  it('Monday is index 0 and Sunday is 6', () => {
+    expect(weekdayIndex(new Date(2026, 11, 14))).toBe(0) // Mon 14 Dec 2026
+    expect(weekdayIndex(new Date(2026, 11, 20))).toBe(6) // Sun
+  })
+  it('a day cycles rest -> routines in order -> rest, and a deleted routine counts as rest', () => {
+    let p = [...EMPTY_PLAN]
+    p = cycleDay(p, 2, routines); expect(p[2]).toBe('a')
+    p = cycleDay(p, 2, routines); expect(p[2]).toBe('b')
+    p = cycleDay(p, 2, routines); expect(p[2]).toBeNull()
+    expect(cycleDay(['gone', null, null, null, null, null, null], 0, routines)[0]).toBe('a')
+  })
+  it("today's routine is found by weekday, null on rest days or deleted routines", () => {
+    const plan: WeekPlan = ['a', null, 'zzz', null, null, null, null]
+    expect(todaysRoutine(plan, routines, new Date(2026, 11, 14))?.id).toBe('a')
+    expect(todaysRoutine(plan, routines, new Date(2026, 11, 15))).toBeNull()
+    expect(todaysRoutine(plan, routines, new Date(2026, 11, 16))).toBeNull()
+  })
+})
+
+describe('progressionHint', () => {
+  it('no history -> nothing to suggest', () => {
+    expect(progressionHint(null)).toBeNull()
+    expect(progressionHint([{ weightKg: 0, reps: 0 }])).toBeNull()
+  })
+  it('all top-weight sets at 10+ reps -> add a small step by load size', () => {
+    expect(progressionHint([{ weightKg: 80, reps: 10 }, { weightKg: 80, reps: 11 }])).toMatchObject({ weightKg: 82.5 })
+    expect(progressionHint([{ weightKg: 30, reps: 10 }])).toMatchObject({ weightKg: 31.25 })
+    expect(progressionHint([{ weightKg: 10, reps: 12 }])).toMatchObject({ weightKg: 10.5 })
+  })
+  it('otherwise keep the weight and chase one more rep on the weakest set', () => {
+    const h = progressionHint([{ weightKg: 60, reps: 8 }, { weightKg: 60, reps: 6 }, { weightKg: 50, reps: 12 }])
+    expect(h).toMatchObject({ weightKg: 60 })
+    expect(h?.text).toContain('7 reps')
   })
 })

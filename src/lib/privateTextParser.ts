@@ -34,6 +34,8 @@ export interface PrivateParsedItem extends IdentifiedItem {
   basis: GramsBasis
   /** id of the curated food that supplied the serving data, if any. */
   matchedId?: string
+  /** The full spoken phrase, set only when the matched food explained just part of it. */
+  partialOf?: string
 }
 
 const ONES: Record<string, number> = {
@@ -293,12 +295,15 @@ function protectChainOrders(s: string): string {
   return out
 }
 
+const AMP = '\u0001'
 function preprocess(text: string, foods: readonly CuratedFood[]): string {
   let s = text
     .toLowerCase()
     .normalize('NFKC')
     .replace(/[’‘]/g, "'")
     .replace(/½/g, ' 1/2 ').replace(/¼/g, ' 1/4 ').replace(/¾/g, ' 3/4 ')
+    // A short brand like L&P or M&Ms is one word, not "l and p" (which split into two junk items and vanished).
+    .replace(/\b([a-z])&([a-z]s?)\b/g, `$1${AMP}$2`)
     .replace(/&/g, ' and ')
     .replace(/\s+/g, ' ')
   // Spoken compounds that contain "and" must survive the split.
@@ -345,30 +350,46 @@ export function parsePrivateText(text: string, foods: readonly CuratedFood[], op
   for (const rawSeg of pre.split(SPLIT)) {
     let seg = rawSeg.replace(new RegExp(ZW, 'g'), '').replace(/\b(hundred|thousand)-and-/g, '$1 and ').trim()
     if (!seg) continue
-    seg = seg.replace(LEAD_IN, '').replace(TRAILER, '').replace(/[^a-z0-9/.'\- ]+/g, ' ').replace(/\s+/g, ' ').trim()
+    seg = seg.replace(LEAD_IN, '').replace(TRAILER, '').replace(new RegExp(`[^a-z0-9/.'\\- ${AMP}]+`, 'g'), ' ').replace(/\s+/g, ' ').trim()
     if (!seg) continue
     const tokens = seg.split(' ').filter(Boolean)
     const q = readQuantity(tokens)
-    const phrase = q.rest.join(' ').replace(/^(?:of|the|a|an|my|some)\s+/g, '').replace(/[.\s]+$/g, '').trim()
-    if (phrase.length < 2 || !/[a-z]{2}/.test(phrase)) continue
+    const phrase = q.rest.join(' ').replace(/^(?:of|the|a|an|my|some)\s+/g, '').replace(/[.\s]+$/g, '').trim().replace(new RegExp(AMP, 'g'), '&')
+    if (phrase.length < 2 || !/[a-z]{2}|[a-z]&[a-z]/.test(phrase)) continue
 
     const match = normalizeTokens(phrase).length > 0 ? bestFuzzyMatch(phrase, foods, undefined, opts.fromSpeech === true) : null
     let { grams, basis } = resolveGrams(match?.item ?? null, q.qty, q.unit, q.article)
+    let nameOverride: string | null = null
     // "two Subway footlongs": a counted chain order scales the published weight, so the count is never silently dropped.
-    if (!match && grams === 0 && q.unit === null && q.qty !== null && q.qty > 0) {
+    if (!match && grams === 0 && q.qty !== null && q.qty > 0 && (q.unit === null || q.unit === 'slice' || q.unit === 'slices')) {
       const chain = matchChainFood(phrase)
-      if (chain) { grams = round(chain.grams * q.qty); basis = 'serving-count' }
+      if (chain?.perUnit) {
+        // Pizza: "2 slices of ..." counts slices; "half a ... pizza" / "two ... pizzas" counts whole pizzas;
+        // a bare count with no "pizza" word ("2 dominos pepperoni") is read as slices.
+        const whole = q.unit === null && /\bpizzas?\b/.test(phrase)
+        if (whole && chain.perUnit.wholeG === null) {
+          // Slice count unknown for this crust: mark the order "whole" so the matcher declines it (ends at "Needs numbers").
+          nameOverride = `${phrase} whole`
+        } else {
+          grams = round((whole ? (chain.perUnit.wholeG as number) : chain.perUnit.sliceG) * q.qty)
+          basis = 'serving-count'
+        }
+      } else if (chain && q.unit === null) {
+        grams = round(chain.grams * q.qty)
+        basis = 'serving-count'
+      }
     }
     out.push({
       // The matched alias, so the resolver (which re-matches by name, without sound-alike tolerance)
       // lands on the same food this parser already chose.
-      name: match ? match.alias : phrase,
+      name: match ? match.alias : (nameOverride ?? phrase),
       estimatedGrams: grams,
       phrase,
       qty: q.qty,
       unit: q.unit,
       basis,
       ...(match ? { matchedId: match.item.id } : {}),
+      ...(match && match.queryCoverage < 1 ? { partialOf: phrase } : {}),
     })
   }
   return out

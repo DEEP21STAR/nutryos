@@ -1,6 +1,6 @@
 {
  "generatedBy": "scripts/build-foods.mjs",
- "generatedAt": "2026-10-10T01:43:52.270Z",
+ "generatedAt": "2026-12-19T08:26:54.955Z",
  "note": "Every nutrition value below was read from the cited source at build time. Do not hand-edit; change scripts/foods-spec.mjs and rebuild.",
  "sources": {
   "AFCD": {
@@ -6647,6 +6647,65 @@
     "db": "AFCD",
     "id": "F008173",
     "name": "Scone, plain, commercial",
+    "url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd"
+   },
+   "confidence": "high"
+  },
+  {
+   "id": "scone-fruit",
+   "name": "Scone, fruit",
+   "category": "treat",
+   "aliases": [
+    "fruit scone",
+    "date scone",
+    "sultana scone"
+   ],
+   "per100g": {
+    "kcal": 327.2,
+    "proteinG": 6.4,
+    "fatG": 6.6,
+    "carbsG": 59.9,
+    "fiberG": 2.5,
+    "sugarG": 23.6
+   },
+   "serving": {
+    "grams": 65,
+    "label": "1 scone",
+    "basis": "portion assumption (not from the nutrient source)"
+   },
+   "source": {
+    "db": "AFCD",
+    "id": "F008172",
+    "name": "Scone, fruit, commercial",
+    "url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd"
+   },
+   "confidence": "high"
+  },
+  {
+   "id": "flavoured-milk-choc",
+   "name": "Chocolate milk",
+   "category": "drink",
+   "aliases": [
+    "chocolate milk",
+    "choc milk"
+   ],
+   "per100g": {
+    "kcal": 63.1,
+    "proteinG": 3.3,
+    "fatG": 1.9,
+    "carbsG": 8.6,
+    "fiberG": 0,
+    "sugarG": 8.6
+   },
+   "serving": {
+    "grams": 300,
+    "label": "1 bottle",
+    "basis": "portion assumption (not from the nutrient source)"
+   },
+   "source": {
+    "db": "AFCD",
+    "id": "F005587",
+    "name": "Milk, cow, fluid, flavoured, chocolate, reduced fat",
     "url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd"
    },
    "confidence": "high"

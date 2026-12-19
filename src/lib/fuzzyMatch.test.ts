@@ -66,3 +66,24 @@ describe('phonetic (speech) matching', () => {
     expect(phoneticKey('rice')).not.toBe(phoneticKey('beans'))
   })
 })
+
+describe('head-noun tie-break', () => {
+  const foods = [
+    { id: 'cheddar', aliases: ['cheese', 'cheddar cheese'] },
+    { id: 'scone', aliases: ['scone', 'plain scone'] },
+    { id: 'banana', aliases: ['banana'] },
+    { id: 'pineapple', aliases: ['pineapple'] },
+  ]
+  it('"cheese scone" is a scone, not cheese (the last word names the thing)', () => {
+    expect(bestFuzzyMatch('cheese scone', foods)?.item.id).toBe('scone')
+  })
+  it('with no alias for the last word it still falls back to the best partial match', () => {
+    expect(bestFuzzyMatch('banana smoothie', foods)?.item.id).toBe('banana')
+    expect(bestFuzzyMatch('pineapple lump', foods)?.item.id).toBe('pineapple')
+  })
+  it('does not change full matches', () => {
+    const m = bestFuzzyMatch('scone', foods)
+    expect(m?.item.id).toBe('scone')
+    expect(m?.queryCoverage).toBe(1)
+  })
+})

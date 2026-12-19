@@ -407,7 +407,7 @@ function PodiumSlot({ entry, rank, unit }: { entry: LeaderboardEntry; rank: numb
           animationDelay: `${(rank - 1) * 0.12}s`,
         }}
       >
-        {rank}
+        <span className="pod-rank">{rank}</span>
       </div>
     </div>
   )

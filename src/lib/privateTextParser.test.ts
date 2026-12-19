@@ -120,3 +120,20 @@ describe('mis-heard connectors', () => {
     expect(b.map((g) => g.matchedId)).toEqual(['flat-white'])
   })
 })
+
+describe('short "&" brands are never silently dropped', () => {
+  let foodsAmp: CuratedFood[]
+  beforeAll(async () => { foodsAmp = await loadCuratedFoods() })
+  it('"a bottle of L&P" is kept as one item named l&p (it used to vanish as "l" and "p")', () => {
+    const r = parsePrivateText('a bottle of L&P', foodsAmp, { fromSpeech: true })
+    expect(r.map((x) => x.name)).toEqual(['l&p'])
+  })
+  it('"L&P and a pie" keeps both items; "two M&Ms" stays one item', () => {
+    expect(parsePrivateText('L&P and a pie', foodsAmp, { fromSpeech: true }).map((x) => x.name)).toEqual(['l&p', 'pie'])
+    expect(parsePrivateText('two M&Ms', foodsAmp, { fromSpeech: true }).map((x) => x.name)).toEqual(['m&ms'])
+  })
+  it('an ordinary spaced "&" is still "and": fish & chips, mince & cheese pie', () => {
+    expect(parsePrivateText('fish & chips', foodsAmp)[0].name).toMatch(/fish and chip/)
+    expect(parsePrivateText('a mince & cheese pie', foodsAmp)[0].name).toBe('mince and cheese pie')
+  })
+})

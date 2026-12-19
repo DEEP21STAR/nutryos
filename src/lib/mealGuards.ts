@@ -1,5 +1,6 @@
 import type { FoodItem, FoodSource } from '@/lib/types'
 import { SUBWAY_NZ_SOURCE } from '@/data/subwayNz'
+import { DOMINOS_NZ_SOURCE } from '@/data/dominosNz'
 
 /**
  * "Never a silent 0" rules for the confirm screen (NUTRYOS Phase 1).
@@ -37,13 +38,13 @@ export const SOURCE_LABELS: Record<FoodSource, string> = {
 /** True for an item computed from a chain's own published nutrition table (chainFoods.ts). Its grams and
  * numbers are the chain's printed values, not a guess, so it gets its own badge and no photo-guess range. */
 export function isChainPublished(item: FoodItem): boolean {
-  return !!item.sourceRef?.startsWith(SUBWAY_NZ_SOURCE.db)
+  return !!item.sourceRef && (item.sourceRef.startsWith(SUBWAY_NZ_SOURCE.db) || item.sourceRef.startsWith(DOMINOS_NZ_SOURCE.db))
 }
 
 /** The label shown on an item's badge. */
 export function badgeLabel(item: FoodItem): string {
   if (itemNeedsNumbers(item)) return 'Needs numbers'
-  if (isChainPublished(item)) return 'Subway NZ official'
+  if (isChainPublished(item)) return item.sourceRef?.startsWith(DOMINOS_NZ_SOURCE.db) ? "Domino's NZ official" : 'Subway NZ official'
   if (!item.source) return item.offCode ? 'Open Food Facts' : 'Saved meal'
   return SOURCE_LABELS[item.source]
 }

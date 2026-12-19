@@ -183,12 +183,12 @@ export function ConfirmLog({
     setAiBusy(true)
     setAiError(null)
     try {
-      const estimates = await estimateMacrosViaCloud(targets.map((t) => ({ name: t.name, grams: t.estimatedGrams })))
+      const estimates = await estimateMacrosViaCloud(targets.map((t) => ({ name: t.said ?? t.name, grams: t.estimatedGrams })))
       setItems((prev) =>
         prev.map((it) => {
           const k = targets.findIndex((t) => t.id === it.id)
           const est = k >= 0 ? estimates[k] : null
-          return est ? { ...itemFromAiEstimate(it.name, it.estimatedGrams, est), id: it.id } : it
+          return est ? { ...itemFromAiEstimate(it.said ?? it.name, it.estimatedGrams, est), id: it.id } : it
         }),
       )
       if (estimates.some((e) => !e)) setAiError("The AI couldn't estimate that one. Please type the numbers in.")
@@ -236,7 +236,7 @@ export function ConfirmLog({
     onConfirm({
       id: uid(),
       photoDataUrl,
-      items: items.filter((it) => it.name.trim().length > 0),
+      items: items.filter((it) => it.name.trim().length > 0).map(({ said: _said, ...rest }) => rest),
       loggedAt: new Date().toISOString(),
       isEatingOut: isEatingOut || undefined,
       restaurantName: isEatingOut && restaurantName.trim() ? restaurantName.trim() : undefined,
@@ -293,7 +293,8 @@ export function ConfirmLog({
             <span className="text-body">Logged by voice</span>
           </div>
         )}
-        <div className="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+        {/* Dark scrim keeps the detected-name chips legible over a PHOTO; the voice/barcode/repeat panels are plain cards and must not get it (it showed as a black band in the light theme). */}
+        {photoDataUrl && <div data-testid="photo-scrim" className="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-t from-black/70 via-transparent to-transparent" />}
         {detectedNames.length > 0 && (
           <div className="absolute inset-x-2 bottom-2 flex flex-wrap gap-1.5">
             {detectedNames.map((name, i) => (
@@ -446,6 +447,20 @@ export function ConfirmLog({
               </div>
             )}
 
+            {/* Partial match: the food found explains only some of the words said. Offer the AI estimate of what was SAID. */}
+            {item.said && item.source === 'curated' && (
+              <div data-testid="partial-match" className="mt-2 flex flex-wrap items-center gap-2 rounded-sm bg-accent-ai/10 p-2.5 ring-1 ring-accent-ai/30">
+                <p className="text-caption text-text-secondary">Not {item.name.toLowerCase()}?</p>
+                <button
+                  onClick={() => requestAiEstimate(item.id)}
+                  disabled={aiBusy}
+                  className="min-h-11 rounded-full bg-accent-ai/15 px-3 py-1.5 text-caption font-semibold text-accent-ai ring-1 ring-accent-ai/40 transition active:scale-95 disabled:opacity-50"
+                >
+                  {aiBusy ? 'Estimating…' : `Estimate "${item.said}" with AI`}
+                </button>
+              </div>
+            )}
+
             {/* Portion steps: ½× 1× 1.5× 2× 3× of the portion first shown. Totals below update at once. */}
             <div role="group" aria-label={`${item.name || 'Item'} portion steps`} className="mt-3 grid grid-cols-5 gap-1.5">
               {PORTION_STEPS.map(([m, label]) => {
@@ -592,7 +607,14 @@ export function ConfirmLog({
           if (!range && !big) return null
           return (
             <div className="mb-2 text-caption text-text-tertiary" data-testid="estimate-note">
-              {range && <p>Likely {range.low} to {range.high} kcal: weights guessed from a photo are often off by a fifth or more.</p>}
+              {range && (
+                <p data-testid="range-note">
+                  Likely {range.low} to {range.high} kcal:{' '}
+                  {photoDataUrl
+                    ? 'weights guessed from a photo are often off by a fifth or more.'
+                    : 'typed and spoken amounts use typical serving sizes, which can be off by a fifth or more.'}
+                </p>
+              )}
               {big && <p className="text-accent-energy">{big}</p>}
             </div>
           )

@@ -1024,6 +1024,11 @@ body,
   transform-origin: bottom;
   animation: podRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* Light theme: the medal-coloured numeral (gold/silver/bronze) vanishes on a pale plinth, so mix it toward ink. */
+:root[data-theme='light'] .pod-rank {
+  color: color-mix(in oklab, currentColor 45%, #17171f);
+}
+
 .pod-plinth-first {
   animation:
     podRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both,
@@ -1089,6 +1094,14 @@ body,
   box-shadow: 0 0 12px var(--tile);
   opacity: 0.8;
 }
+/* The number takes the tile colour; in the light theme it is mixed toward ink so pastel values keep contrast on white. */
+.glance-value {
+  color: var(--tile);
+}
+:root[data-theme='light'] .glance-value {
+  color: color-mix(in oklab, var(--tile) 60%, #17171f);
+}
+
 .glance-bar {
   transform-origin: left;
   animation: glanceFill 1s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -1107,9 +1120,9 @@ body,
 /* Ring centre labels sit over the inner macro arcs; a dark halo keeps "kcal left" legible without hiding the arc. */
 .ring-centre-labels > .text-caption {
   text-shadow:
-    0 0 3px #05050a,
-    0 0 7px #05050a,
-    0 0 12px #05050a;
+    0 0 3px var(--color-bg-primary),
+    0 0 7px var(--color-bg-primary),
+    0 0 12px var(--color-bg-primary);
 }
 
 /* Colour-keyed Today cards (2026-12-19): a 3px edge light + soft wash in the card's own colour, drawn as
@@ -1145,5 +1158,68 @@ body,
   opacity: 0.45;
 }
 .section-head-gold {
-  color: #fbbf24;
+  color: var(--color-accent-energy); /* amber in dark (#ffb800), deepened amber in light for contrast */
+}
+
+/* Ring aurora (2026-12-19): conic colour sweep turning slowly behind the Today ring. Transform-only animation,
+   so it stays on the GPU compositor; static under reduced motion. */
+.ring-aurora {
+  inset: -44px;
+  background: conic-gradient(
+    from 0deg,
+    color-mix(in oklab, var(--aur) 70%, transparent),
+    transparent 22%,
+    color-mix(in oklab, var(--aur2) 60%, transparent) 42%,
+    transparent 64%,
+    color-mix(in oklab, var(--aur) 55%, transparent) 84%,
+    color-mix(in oklab, var(--aur) 70%, transparent)
+  );
+  filter: blur(30px);
+  opacity: 0.34;
+  animation: ringAuroraSpin 36s linear infinite;
+  will-change: transform;
+}
+@keyframes ringAuroraSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-aurora {
+    animation: none;
+    will-change: auto;
+  }
+}
+
+/* Per-tab colour wash (2026-12-19): a soft glow from the top edge in the active tab's own accent. Translucent,
+   behind content (z -1), fades in when the tab changes; no fade under reduced motion. */
+.tab-wash {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 300px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 100% at 50% 0%, color-mix(in oklab, var(--wash) 26%, transparent), transparent 72%);
+  animation: tabWashIn 0.7s ease-out both;
+}
+.tab-wash-today {
+  --wash: var(--color-accent-health);
+}
+.tab-wash-progress {
+  --wash: var(--color-accent-energy);
+}
+.tab-wash-together {
+  --wash: var(--color-accent-ai);
+}
+@keyframes tabWashIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-wash {
+    animation: none;
+  }
 }

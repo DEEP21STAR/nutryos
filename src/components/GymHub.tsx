@@ -3,7 +3,7 @@ import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
 import { LiftFigure } from '@/components/LiftFigure'
 import { getCachedDisplayName } from '@/lib/displayNameCache'
-import { howToUrl, liftSeries, loadWeekGoal, nextRoutine, prBoard, saveWeekGoal, sessionsThisWeek, STARTER_SPLITS, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import { cycleDay, howToUrl, liftSeries, loadWeekGoal, loadWeekPlan, nextRoutine, prBoard, saveWeekGoal, saveWeekPlan, sessionsThisWeek, STARTER_SPLITS, todaysRoutine, weekdayIndex, weekStreak, weeklyVolume } from '@/lib/gymStats'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
 
 const GYM = '#34d399'
@@ -20,6 +20,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
 }) {
   const [goal, setGoal] = useState(loadWeekGoal)
   const [openLift, setOpenLift] = useState<string | null>(null)
+  const [plan, setPlan] = useState(loadWeekPlan)
   const calm = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   const done = sessionsThisWeek(sessions)
   const streak = weekStreak(sessions)
@@ -30,6 +31,11 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
   const R = 26, C = 2 * Math.PI * R
   const haveNames = new Set(routines.map((r) => r.name.toLowerCase()))
   const next = nextRoutine(sessions, routines)
+  const today = todaysRoutine(plan, routines, new Date())
+  const lead = today ?? next // a planned day wins; otherwise the rotation suggests the next routine
+  const todayIdx = weekdayIndex(new Date())
+  const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  const cycle = (d: number) => { const p = cycleDay(plan, d, routines); setPlan(p); saveWeekPlan(p) }
   const name = (getCachedDisplayName() ?? '').trim().slice(0, 30)
   const splits = STARTER_SPLITS.filter((s) => !haveNames.has(s.name.toLowerCase()))
   const setG = (n: number) => { const g = Math.min(7, Math.max(1, n)); setGoal(g); saveWeekGoal(g) }
@@ -44,9 +50,9 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
         </svg>
         <div className="min-w-0 flex-1">
           <div className="text-body font-semibold">My gym</div>
-          {(name || next) && <div className="text-caption text-text-secondary" data-testid="gym-greeting">{name ? `Kia ora, ${name}.` : 'Kia ora.'}{next ? ` Next up: ${next.name}.` : ''}</div>}
-          <div className="text-caption text-text-secondary">{done >= goal ? 'Week goal hit. Nice work.' : `${goal - done} more session${goal - done === 1 ? '' : 's'} to hit this week's goal`}</div>
-          <div className="mt-1 flex items-start gap-1 text-caption text-text-tertiary"><Flame size={14} aria-hidden="true" className="mt-0.5 shrink-0" style={{ color: streak ? '#fb923c' : undefined }} />{streak ? `${streak}-week streak` : 'Start a streak this week'}</div>
+          {(name || next) && <div className="text-caption text-text-secondary" data-testid="gym-greeting">{name ? `Kia ora, ${name}.` : 'Kia ora.'}{today ? ` Today: ${today.name}.` : next ? ` Next up: ${next.name}.` : ''}</div>}
+          <div className="text-caption text-text-secondary">{done >= goal ? 'Week goal hit. Nice work.' : `${goal - done} to go this week`}</div>
+          <div className="mt-1 flex items-start gap-1 text-caption text-text-tertiary"><Flame size={14} aria-hidden="true" className="mt-0.5 shrink-0" style={{ color: streak ? '#fb923c' : undefined }} />{streak ? `${streak}-week streak` : 'Start a streak'}</div>
         </div>
         <div className="flex items-center rounded-full border border-white/10" role="group" aria-label="Sessions per week goal">
           <button type="button" aria-label="Fewer sessions per week" className="min-h-11 min-w-11 text-text-secondary" onClick={() => setG(goal - 1)}>−</button>
@@ -92,6 +98,26 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
         </div>
       )}
 
+      {routines.length > 0 && (
+        <div data-testid="gym-plan">
+          <div className="mb-1 text-caption text-text-tertiary">Your week. Tap a day to choose its routine.</div>
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label="Weekly plan">
+            {DAYS.map((d, i) => {
+              const r = plan[i] ? routines.find((x) => x.id === plan[i]) : null
+              return (
+                <button key={d} type="button" onClick={() => { hapticTap(); cycle(i) }} data-testid={`plan-day-${i}`}
+                  aria-label={`${d}: ${r ? r.name : 'rest'}${i === todayIdx ? ', today' : ''}. Tap to change`}
+                  className="flex min-h-14 flex-col items-center justify-center rounded-xl px-0.5 py-1 text-center ring-1 transition active:scale-95"
+                  style={{ background: r ? GYM + '26' : 'rgba(255,255,255,.04)', boxShadow: i === todayIdx ? `inset 0 0 0 1.5px ${GYM}` : undefined, borderColor: 'transparent', ['--tw-ring-color' as string]: r ? GYM + '66' : 'rgba(255,255,255,.1)' }}>
+                  <span className="text-[11px] text-text-tertiary">{d}</span>
+                  <span className="w-full truncate text-[11px] font-semibold">{r ? r.name : 'Rest'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {splits.length > 0 && (
         <div>
           <div className="mb-1 text-caption text-text-tertiary">Add a starter split</div>
@@ -108,9 +134,9 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
       {routines.length > 0 && (
         <div className="flex flex-wrap gap-1.5" aria-label="Start a routine now">
           {routines.map((r) => (
-            <button key={r.id} type="button" className="min-h-11 rounded-xl px-3 py-2 text-caption font-semibold" style={{ border: `1px solid ${next?.id === r.id ? GYM : GYM + '66'}`, background: next?.id === r.id ? `${GYM}33` : `${GYM}1a`, color: GYM }}
+            <button key={r.id} type="button" className="min-h-11 rounded-xl px-3 py-2 text-caption font-semibold" style={{ border: `1px solid ${lead?.id === r.id ? GYM : GYM + '66'}`, background: lead?.id === r.id ? `${GYM}33` : `${GYM}1a`, color: GYM }}
               onClick={() => { hapticTap(); onStart(newSession(new Date(), r.exercises)) }}>
-              {next?.id === r.id ? 'Up next: ' : 'Start '}{r.name}{next?.id === r.id ? '' : ' now'}
+              {lead?.id === r.id ? (today ? 'Today: ' : 'Up next: ') : 'Start '}{r.name}{lead?.id === r.id ? '' : ' now'}
             </button>
           ))}
         </div>

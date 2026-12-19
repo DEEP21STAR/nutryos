@@ -372,7 +372,7 @@ export function VoiceCapture({
   async function resolvePrivately(text: string): Promise<FoodItem[] | null> {
     const parsed = await parseFoodTextPrivate(text, { fromSpeech: asrMeta !== null })
     if (parsed.length === 0) return null
-    return resolveIdentifiedItems(parsed.map((p) => ({ name: p.name, estimatedGrams: p.estimatedGrams })))
+    return resolveIdentifiedItems(parsed.map((p) => ({ name: p.name, estimatedGrams: p.estimatedGrams, said: p.partialOf })))
   }
 
   async function runParse(conv: ConversationTurn[]) {

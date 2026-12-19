@@ -86,3 +86,42 @@ describe('ring comet heads', () => {
     expect(caps()).toBe(3)
   })
 })
+
+describe('ring aurora', () => {
+  let container: HTMLDivElement
+  let root: Root
+  beforeEach(() => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+  afterEach(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+
+  it('renders one decorative aurora layer, hidden from assistive tech, tinted by the ring colour', () => {
+    act(() => root.render(<TodayRing totals={{ calories: 100, proteinG: 0, fatG: 0, carbsG: 0 }} goals={GOALS} />))
+    const els = container.querySelectorAll('[data-testid="ring-aurora"]')
+    expect(els).toHaveLength(1)
+    expect(els[0].getAttribute('aria-hidden')).toBe('true')
+    expect((els[0] as HTMLElement).style.getPropertyValue('--aur')).not.toBe('')
+  })
+
+  it('CSS: the ring-label halo and gold headings use theme variables, not a dark literal (light theme smudged otherwise)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/index.css', 'utf8')
+    const halo = css.slice(css.indexOf('.ring-centre-labels > .text-caption'), css.indexOf('.ring-centre-labels > .text-caption') + 220)
+    expect(halo).toContain('var(--color-bg-primary)')
+    expect(halo).not.toContain('#05050a')
+    expect(css).toMatch(/\.section-head-gold\s*\{\s*color: var\(--color-accent-energy\)/)
+  })
+
+  it('CSS: the spin only transforms (compositor-friendly) and stops under reduced motion', async () => {
+    const { readFileSync } = await import('node:fs')
+    const css = readFileSync('src/index.css', 'utf8')
+    const block = css.slice(css.indexOf('@keyframes ringAuroraSpin'), css.indexOf('@keyframes ringAuroraSpin') + 120)
+    expect(block).toContain('transform: rotate(360deg)')
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*\.ring-aurora\s*\{\s*animation: none/)
+  })
+})

@@ -172,3 +172,19 @@ test('desktop Today at 1280x800: the stuck hero column keeps "Log a meal" above 
   const tab = await page.locator('nav').last().boundingBox()
   expect(btn!.y + btn!.height).toBeLessThanOrEqual(tab!.y)
 })
+
+test('each tab has its own top colour wash, behind the content and not blocking taps', async ({ app: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openToday(page)
+  const read = () =>
+    page.getByTestId('tab-wash').evaluate((el) => ({ cls: el.className, z: getComputedStyle(el).zIndex, pe: getComputedStyle(el).pointerEvents }))
+  const today = await read()
+  expect(today.cls).toContain('tab-wash-today')
+  expect(today.z).toBe('-1')
+  expect(today.pe).toBe('none')
+  await page.getByRole('button', { name: 'Progress' }).click()
+  expect((await read()).cls).toContain('tab-wash-progress')
+  await page.getByRole('button', { name: 'Together' }).click()
+  expect((await read()).cls).toContain('tab-wash-together')
+  await expect(page.getByTestId('tab-wash')).toHaveCount(1)
+})

@@ -167,10 +167,10 @@ function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
             <linearGradient id="wk-ok" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-accent-health)" stopOpacity={1} /><stop offset="100%" stopColor="var(--color-accent-health)" stopOpacity={0.35} /></linearGradient>
             <linearGradient id="wk-over" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-accent-danger)" stopOpacity={1} /><stop offset="100%" stopColor="var(--color-accent-danger)" stopOpacity={0.35} /></linearGradient>
           </defs>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-          <XAxis dataKey="dayLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} />
+          <CartesianGrid stroke="color-mix(in oklab, var(--color-text-primary) 8%, transparent)" vertical={false} />
+          <XAxis dataKey="dayLabel" tick={{ fill: 'var(--color-text-tertiary)', fontSize: 12 }} axisLine={false} tickLine={false} />
           <YAxis
-            tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }}
+            tick={{ fill: 'var(--color-text-tertiary)', fontSize: 12 }}
             axisLine={false}
             tickLine={false}
             // Real bug found during live verification: a negative chart-level margin.left
@@ -187,7 +187,7 @@ function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
             domain={[0, (dataMax: number) => Math.max(dataMax, goal) * 1.15]}
           />
           <Tooltip
-            cursor={{ fill: 'rgba(255,255,255,0.06)' }}
+            cursor={{ fill: 'color-mix(in oklab, var(--color-text-primary) 8%, transparent)' }}
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null
               const d = payload[0].payload as DayVsGoal
@@ -205,8 +205,8 @@ function WeeklyCalorieChart({ data }: { data: DayVsGoal[] }) {
             {data.map((d, i) => (
               <Cell
                 key={d.date}
-                fill={!d.hasData ? 'rgba(255,255,255,0.08)' : d.calories > d.goal ? 'url(#wk-over)' : 'url(#wk-ok)'}
-                stroke={i === data.length - 1 && d.hasData ? 'rgba(255,255,255,0.85)' : 'none'}
+                fill={!d.hasData ? 'color-mix(in oklab, var(--color-text-primary) 10%, transparent)' : d.calories > d.goal ? 'url(#wk-over)' : 'url(#wk-ok)'}
+                stroke={i === data.length - 1 && d.hasData ? 'var(--color-text-primary)' : 'none'}
                 strokeWidth={i === data.length - 1 && d.hasData ? 1.5 : 0}
               />
             ))}
@@ -229,9 +229,9 @@ function WeightTrendChart({ data }: { data: WeightLog[] }) {
     <div className="h-40 w-full">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-          <XAxis dataKey="dateLabel" tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} />
-          <YAxis tick={{ fill: 'rgba(255,255,255,0.48)', fontSize: 12 }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
+          <CartesianGrid stroke="color-mix(in oklab, var(--color-text-primary) 8%, transparent)" vertical={false} />
+          <XAxis dataKey="dateLabel" tick={{ fill: 'var(--color-text-tertiary)', fontSize: 12 }} axisLine={false} tickLine={false} />
+          <YAxis tick={{ fill: 'var(--color-text-tertiary)', fontSize: 12 }} axisLine={false} tickLine={false} width={46} domain={['auto', 'auto']} />
           <Tooltip
             content={({ active, payload }) => {
               if (!active || !payload?.length) return null

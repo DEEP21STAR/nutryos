@@ -23,6 +23,7 @@ import { TipsTicker } from '@/components/TipsTicker'
 import { Achievements } from '@/components/Achievements'
 import { SectionEyebrow } from '@/components/SectionEyebrow'
 import { TodayGlance } from '@/components/TodayGlance'
+import { TodayWorkoutStrip } from '@/components/TodayWorkoutStrip'
 import { useIsDesktop } from '@/lib/useIsDesktop'
 import { TabBar, type TabKey } from '@/components/TabBar'
 import { WhetuFooter } from '@/components/WhetuFooter'
@@ -446,7 +447,7 @@ export default function App() {
     if (note.trim()) {
       try {
         const parsed = await parseFoodTextPrivate(note)
-        manual = await resolveIdentifiedItems(parsed.map((p) => ({ name: p.name, estimatedGrams: p.estimatedGrams })))
+        manual = await resolveIdentifiedItems(parsed.map((p) => ({ name: p.name, estimatedGrams: p.estimatedGrams, said: p.partialOf })))
       } catch {
         manual = []
       }
@@ -610,6 +611,8 @@ export default function App() {
       {/* Ambient background glow — subtle, static, sits behind everything. Starfield canvas
           (index.html) now shows through here — Phase 1's "no particles" scope was revised. */}
       <div aria-hidden className="ux-mesh" />
+      {/* Per-tab colour wash at the top of the screen (emerald / amber / violet = the tab bar colours). Re-mounts on tab change so it fades in. */}
+      <div aria-hidden key={activeTab} data-testid="tab-wash" className={`tab-wash tab-wash-${activeTab}`} />
 
       <header className="relative p-4 text-center">
         <SettingsMenuButton onClick={() => setShowSettings(true)} />
@@ -675,6 +678,7 @@ export default function App() {
           {/* Meals + empty-state "Log a meal" CTA sit directly under the ring (reorder only) so the
               primary action isn't the 4th card down. */}
           {!isDesktop && glanceEl}
+          {userId && <TodayWorkoutStrip userId={userId} />}
           <MyFoodsChips refreshKey={meals.length} onQuickLog={handleQuickLog} />
           <div data-tour="timeline">
             <MealTimeline meals={meals} onAddMeal={() => setStage('mode-select')} />

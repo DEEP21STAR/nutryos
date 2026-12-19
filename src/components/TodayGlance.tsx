@@ -63,7 +63,7 @@ export function TodayGlance({
         <div key={t.key} data-testid={`glance-${t.key}`} className="glance-tile glass-card relative overflow-hidden p-3" style={{ ['--tile' as string]: t.color }}>
           <p className="text-caption uppercase tracking-[0.14em] text-text-tertiary">{t.label}</p>
           <p className="mt-1 flex items-baseline gap-1.5">
-            <span className="glance-value text-title font-semibold" style={{ color: t.color }}>
+            <span className="glance-value text-title font-semibold">
               <CountUp value={t.value} decimals={0} />
             </span>
             <span className="text-caption text-text-tertiary">{t.unit}</span>

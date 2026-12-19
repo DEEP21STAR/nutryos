@@ -127,3 +127,65 @@ describe('Subway through the voice pipeline (parser + resolver)', () => {
     expect(parsed).toHaveLength(2)
   })
 })
+
+describe("Domino's NZ (official page, per slice)", () => {
+  const run = async (text: string) => {
+    const parsed = parsePrivateText(text, [], { fromSpeech: true })
+    const deps = { ...defaultResolveDeps, myFoods: () => null, curated: async () => null, off: async () => null, cloudAiOptIn: () => false }
+    return { parsed, items: await resolveIdentifiedItems(parsed.map((p) => ({ name: p.name, estimatedGrams: p.estimatedGrams })), deps) }
+  }
+
+  it('one slice: numbers are exactly the page row (Simply Cheese, Classic Crust: 51 g, 119 kcal, 5.8 P)', async () => {
+    const { items } = await run("a slice of Domino's simply cheese")
+    expect(items).toHaveLength(1)
+    expect(items[0].estimatedGrams).toBeCloseTo(51, 0)
+    expect(items[0].calories).toBeCloseTo(119, 0)
+    expect(items[0].proteinG).toBeCloseTo(5.8, 0)
+    expect(items[0].sourceRef).toContain("Domino's NZ nutrition page")
+  })
+
+  it('"3 slices" triples it; the crust word picks that crust\'s row', async () => {
+    const one = (await run("1 slice of Dominos simply cheese")).items[0]
+    const three = (await run("3 slices of Dominos simply cheese")).items[0]
+    expect(three.calories).toBeCloseTo(one.calories * 3, -1)
+    const xl = (await run("a slice of Dominos extra large simply cheese")).items[0]
+    expect(xl.estimatedGrams).toBeCloseTo(77, 0) // from the page's Extra Large row
+    expect(xl.calories).toBeCloseTo(179, 0)
+  })
+
+  it('longest pizza name wins: "mega pepperoni" is not plain "pepperoni"', async () => {
+    const mega = (await run("a slice of dominos mega pepperoni")).items[0]
+    const plain = (await run("a slice of dominos pepperoni")).items[0]
+    expect(mega.name).toContain('Mega Pepperoni')
+    expect(plain.name).not.toContain('Mega')
+  })
+
+  it('whole pizza (Classic): "half a dominos simply cheese pizza" = 4 of its 8 slices', async () => {
+    const half = (await run("half a dominos simply cheese pizza")).items[0]
+    const slice = (await run("a slice of dominos simply cheese")).items[0]
+    expect(half.calories).toBeCloseTo(slice.calories * 4, -1)
+  })
+
+  it('a pizza row Domino\'s own page contradicted is left out, never "fixed" (BBQ Sausage and Onion, Classic Crust)', async () => {
+    const { items } = await run("a slice of dominos bbq sausage and onion")
+    expect(items[0].source).not.toBe('curated')
+    expect(items[0].calories).toBe(0)
+  })
+
+  it('needs "Domino\'s" in the words: a bare "pepperoni" is not a Domino\'s order', async () => {
+    const { items } = await run('a slice of pepperoni')
+    expect(items[0]?.sourceRef ?? '').not.toContain("Domino's")
+  })
+})
+
+describe('everyday NZ foods resolve to the right curated record', () => {
+  it('chocolate milk is the drink, not milk chocolate; fruit scone is not the plain scone', async () => {
+    const { loadCuratedFoods } = await import('@/lib/curatedFoods')
+    const { bestFuzzyMatch } = await import('@/lib/fuzzyMatch')
+    const foods = await loadCuratedFoods()
+    expect(bestFuzzyMatch('chocolate milk', foods)?.item.id).toBe('flavoured-milk-choc')
+    expect(bestFuzzyMatch('milk chocolate', foods)?.item.id).toBe('chocolate-milk')
+    expect(bestFuzzyMatch('fruit scone', foods)?.item.id).toBe('scone-fruit')
+    expect(bestFuzzyMatch('scone', foods)?.item.id).toBe('scone')
+  })
+})

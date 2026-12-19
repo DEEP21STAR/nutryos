@@ -1,4 +1,5 @@
 import { SUBWAY_NZ_BREADS, SUBWAY_NZ_MEATS, SUBWAY_NZ_SOURCE, SUBWAY_NZ_SUBS, type SubwayRow } from '@/data/subwayNz'
+import { DOMINOS_NZ_PIZZAS, DOMINOS_NZ_SOURCE, type DominosCrust, type DominosPizza } from '@/data/dominosNz'
 import type { Per100g } from '@/lib/offMedian'
 
 /**
@@ -23,6 +24,8 @@ export interface ChainMatch {
   per100g: Per100g
   sourceRef: string
   confidence: 'high' | 'medium'
+  /** Pizza-style items: grams of ONE slice and of the WHOLE pizza, so the caller can scale by "2 slices" or "half a pizza". */
+  perUnit?: { sliceG: number; wholeG: number | null }
 }
 
 const STOP = new Set(['the', 'a', 'an', 'my', 'some', 'of', 'on', 'with', 'and', 'sub', 'subs', 'sandwich', 'toasted'])
@@ -94,6 +97,8 @@ const r4 = (n: number) => Math.round(n * 10000) / 10000
 
 export function matchChainFood(query: string): ChainMatch | null {
   const q = norm(query)
+  const dom = matchDominos(q)
+  if (dom) return dom
   const hasSize = /\bfootlongs?\b|\b(?:12|twelve)\s?inch\b|\b(?:6|six)\s?inch\b/.test(q)
   if (!/\bsubway\b/.test(q) && !hasSize) return null
   const sub = findSub(query)
@@ -148,5 +153,61 @@ export function matchChainFood(query: string): ChainMatch | null {
     per100g: { kcal: per(total.kcal), proteinG: per(total.proteinG), fatG: per(total.fatG), carbsG: per(total.carbsG), fiberG: per(total.fibreG), sugarG: per(total.sugarsG) },
     sourceRef: `${SUBWAY_NZ_SOURCE.db}, ${SUBWAY_NZ_SOURCE.id} · ${sizeNote}${notes.length ? ' · ' + notes.join('; ') : ''}`,
     confidence,
+  }
+}
+
+
+// ---- Domino's NZ (official page, per slice) ------------------------------------------------------------------
+
+const CRUST_PATTERNS: Array<{ re: RegExp; crust: DominosCrust }> = [
+  { re: /\bthin(?: n | and |n)?(?: crispy)?\b/, crust: 'Thin N Crispy' },
+  { re: /\bdeep pan\b|\bdeep dish\b/, crust: 'Deep Pan' },
+  { re: /\bextra large\b|\bxl\b/, crust: 'Extra Large' },
+  { re: /\bgluten free\b|\bgf\b/, crust: 'Gluten Free' },
+  { re: /\bmini\b/, crust: 'Mini' },
+]
+
+/** Longest pizza name whose every word is in the query ("mega pepperoni" beats "pepperoni"). */
+function findPizza(q: string): DominosPizza | null {
+  const have = new Set(words(q))
+  let best: DominosPizza | null = null
+  let bestN = 0
+  for (const p of DOMINOS_NZ_PIZZAS) {
+    const w = words(p.name)
+    if (w.length && w.every((x) => have.has(x)) && w.length > bestN) {
+      best = p
+      bestN = w.length
+    }
+  }
+  return best
+}
+
+function matchDominos(q: string): ChainMatch | null {
+  if (!/\bdomino(?:s| s)?\b/.test(q)) return null
+  const pizza = findPizza(q.replace(/\bdomino(?:s| s)?\b/, ' '))
+  if (!pizza) return null
+  const asked = CRUST_PATTERNS.find((c) => c.re.test(q))
+  const crust: DominosCrust = asked ? asked.crust : 'Classic Crust'
+  const row = pizza.crusts[crust]
+  if (!row) return null // never substitute another crust's numbers
+  // The page states slices-per-pizza only for the default Classic Crust. "A whole/half pizza" in another crust
+  // would need a slice count we don't have, so say nothing (it ends at "Needs numbers") rather than guess.
+  if (crust !== 'Classic Crust' && /\bwhole\b/.test(q)) return null
+  const [g, kcal, , protein, fat, carbs, sugar] = row
+  const slices = pizza.slices
+  const notes = [`per slice, ${crust}${asked ? '' : ' (assumed: no crust said)'}`, `${slices} slices per whole pizza`]
+  return {
+    name: `Domino's ${pizza.name}, ${crust}`,
+    grams: Math.round(g * 10) / 10,
+    per100g: {
+      kcal: Math.round((kcal / g) * 10000) / 100,
+      proteinG: Math.round((protein / g) * 10000) / 100,
+      fatG: Math.round((fat / g) * 10000) / 100,
+      carbsG: Math.round((carbs / g) * 10000) / 100,
+      ...(sugar >= 0 ? { sugarG: Math.round((sugar / g) * 10000) / 100 } : {}),
+    },
+    sourceRef: `${DOMINOS_NZ_SOURCE.db}, fetched ${DOMINOS_NZ_SOURCE.fetched} · ${notes.join(' · ')}`,
+    confidence: asked ? 'high' : 'medium',
+    perUnit: { sliceG: g, wholeG: crust === 'Classic Crust' ? Math.round(g * slices * 10) / 10 : null },
   }
 }

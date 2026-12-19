@@ -33,6 +33,8 @@ export interface FoodItem {
   confidence?: FoodConfidence
   /** Human-readable provenance, e.g. "AFCD F007493" or "Open Food Facts median of 9 products". */
   sourceRef?: string
+  /** Confirm-screen only (stripped before saving): the words actually said, when the food found explains only part of them. */
+  said?: string
   /** True when 0 kcal is a CONFIRMED value (the source says ~0, e.g. water, or the user tapped
    * "Log with 0"), as opposed to "we couldn't find numbers". See mealGuards.ts. */
   zeroConfirmed?: boolean

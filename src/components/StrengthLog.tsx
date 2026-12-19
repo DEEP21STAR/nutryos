@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dumbbell, Trash2 } from 'lucide-react'
+import { progressionHint } from '@/lib/gymStats'
 import { GymHub } from '@/components/GymHub'
 import { hapticSuccess, hapticTap } from '@/lib/haptics'
 import { WORKOUT_TYPES, estimateCaloriesBurned } from '@/lib/workouts'
@@ -176,6 +177,7 @@ function SessionSheet({
   useEffect(() => () => { if (restTimer.current !== null) window.clearInterval(restTimer.current) }, [])
 
   const current = session?.exercises.find((e) => e.name.toLowerCase() === normName(exercise).toLowerCase())
+  const hint = useMemo(() => progressionHint(exercise.trim() ? lastTimeSets(sessions, exercise, session?.id) : null), [sessions, exercise, session?.id])
   const lastTime = useMemo(
     () => (exercise.trim() ? lastTimeSets(sessions, exercise, session?.id) : null),
     [sessions, exercise, session?.id],
@@ -322,6 +324,7 @@ function SessionSheet({
             <p className="mb-2 text-caption text-text-tertiary">
               {lastTime ? `Last time: ${lastTime.map((s) => `${kg(s.weightKg)}×${s.reps}`).join(', ')}` : 'First time logging this exercise'}
             </p>
+            {hint && <p data-testid="progression-hint" className="-mt-1 mb-2 text-caption text-accent-health">{hint.text} <span className="text-text-tertiary">A rule of thumb, your call.</span></p>}
             <div className="flex items-end gap-2">
               <div className="flex-1">
                 <label htmlFor="sl-w" className="mb-1 block text-caption text-text-tertiary">Weight (kg)</label>

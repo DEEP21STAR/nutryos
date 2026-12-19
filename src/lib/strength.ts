@@ -194,9 +194,16 @@ export function loadSessions(userId: string): StrengthSession[] {
   }
 }
 
+/** Tells other parts of the page (the Today workout strip) that sessions, routines or the weekly plan changed. */
+export const GYM_CHANGE_EVENT = 'nutryos-gym-change'
+export function notifyGymChange(): void {
+  try { window.dispatchEvent(new Event(GYM_CHANGE_EVENT)) } catch { /* no window (tests): nothing is listening */ }
+}
+
 export function saveSessions(userId: string, sessions: StrengthSession[]): boolean {
   try {
     localStorage.setItem(key(userId), JSON.stringify(sessions))
+    notifyGymChange()
     return true
   } catch {
     return false // storage full or blocked: the caller shows that the session was NOT saved
@@ -236,6 +243,7 @@ export function loadRoutines(userId: string): Routine[] {
 export function saveRoutines(userId: string, routines: Routine[]): boolean {
   try {
     localStorage.setItem(rkey(userId), JSON.stringify(routines))
+    notifyGymChange()
     return true
   } catch {
     return false

@@ -41,6 +41,8 @@
 export interface IdentifiedItem {
   name: string
   estimatedGrams: number
+  /** Set by the text/voice parser when its match left some of the spoken words unexplained (the full phrase said). */
+  said?: string
 }
 
 import { getPhotoPortionMode, SIZE_PROMPT, sizeToGrams } from '@/lib/portionMode'

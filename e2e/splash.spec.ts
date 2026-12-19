@@ -87,3 +87,27 @@ for (const width of [320, 390]) {
     expect(box.right).toBeLessThanOrEqual(box.vw - 16)
   })
 }
+
+test('the intro stays a dark stage in the light theme (greeting must not vanish on a pale background)', async ({ page }) => {
+  await page.addInitScript(() => {
+    try {
+      localStorage.clear()
+      localStorage.setItem('nutrios.theme.v1', 'light')
+    } catch {
+      /* ignore */
+    }
+  })
+  await page.goto('./')
+  await expect(page.getByTestId('splash-greeting')).toBeVisible()
+  const bg = await page.getByTestId('splash-greeting').evaluate((el) => {
+    let n: HTMLElement | null = el as HTMLElement
+    while (n && n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor
+      if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c
+      n = n.parentElement
+    }
+    return 'none'
+  })
+  const [r, g, b] = (bg.match(/\d+/g) ?? ['255', '255', '255']).map(Number)
+  expect(r + g + b).toBeLessThan(120) // dark, not the pale light-theme page colour
+})

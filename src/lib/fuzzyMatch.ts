@@ -179,11 +179,23 @@ export function bestFuzzyMatch<T extends FuzzyCandidate>(
   const q = normalizeTokens(query)
   if (q.length === 0) return null
   let best: FuzzyMatch<T> | null = null
+  let bestRank = -1
+  // Head noun: in "cheese scone" / "banana smoothie" the LAST word names the thing. When an alias explains only part
+  // of the query, prefer the one that covers that last word. Used only to break ties; the reported score is unchanged.
+  const head = q[q.length - 1]
   for (const item of candidates) {
     for (const alias of item.aliases) {
-      const s = scoreAlias(q, normalizeTokens(alias), phonetic)
+      const at = normalizeTokens(alias)
+      const s = scoreAlias(q, at, phonetic)
       if (!s || s.queryCoverage < 0.5 || s.score < minScore) continue
-      if (!best || s.score > best.score) best = { item, alias, score: s.score, queryCoverage: s.queryCoverage }
+      const headBonus = s.queryCoverage < 1 && q.length > 1 && at.some((t) => tokenSimilarity(head, t, phonetic) >= 0.85) ? 0.04 : 0
+      // Same words in the same order beats the same words reordered ("chocolate milk" is not "milk chocolate").
+      const orderBonus = at.join(' ') === q.join(' ') ? 0.02 : 0
+      const rank = s.score + headBonus + orderBonus
+      if (!best || rank > bestRank) {
+        best = { item, alias, score: s.score, queryCoverage: s.queryCoverage }
+        bestRank = rank
+      }
     }
   }
   return best

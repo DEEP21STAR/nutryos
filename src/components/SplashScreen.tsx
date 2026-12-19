@@ -276,8 +276,11 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden bg-bg-primary"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden"
       style={{
+        // The intro is a dark cinematic stage in BOTH themes (its text and shader are drawn for dark); a themed
+        // background made it pale and the greeting nearly invisible in the light theme.
+        backgroundColor: '#0a0a0f',
         clipPath: 'circle(150% at 50% 50%)',
         backgroundImage:
           'radial-gradient(ellipse 70% 55% at 50% 42%, rgb(0 229 160 / 0.14) 0%, rgb(139 92 246 / 0.07) 45%, transparent 75%)',

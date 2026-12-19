@@ -52,6 +52,21 @@ describe('resolution chain', () => {
     expect(d.off).not.toHaveBeenCalled()
   })
 
+  it('step 2: a partial match says what was said and what was found (never a silent stand-in)', async () => {
+    const d = deps({
+      curated: vi.fn(async () => ({
+        item: { id: 'f1', name: 'Pineapple', aliases: ['pineapple'], serving: { grams: 50, label: '1 slice' }, per100g: { kcal: 41, proteinG: 0.5, fatG: 0.1, carbsG: 10 }, confidence: 'high', source: { db: 'AFCD', id: 'F1' } },
+        alias: 'pineapple',
+        score: 0.8,
+        queryCoverage: 0.5,
+      })) as never,
+    })
+    const [item] = await resolveIdentifiedItems([{ name: 'pineapple lump', estimatedGrams: 0 }], d)
+    expect(item.confidence).toBe('medium')
+    expect(item.sourceRef).toContain('you said "pineapple lump"')
+    expect(item.sourceRef).toContain('"Pineapple"')
+  })
+
   it('step 2: water is a confirmed 0, not a "needs numbers" item', async () => {
     const [item] = await resolveIdentifiedItems([{ name: 'glass of water', estimatedGrams: 250 }], deps())
     expect(item.calories).toBe(0)
@@ -120,5 +135,27 @@ describe('resolution chain', () => {
 
   it('the default deps keep cloud AI off', () => {
     expect(defaultResolveDeps.cloudAiOptIn()).toBe(false)
+  })
+})
+
+describe('partial-match note carries the spoken phrase from the parser', () => {
+  it('"said" (set by the parser) is quoted even though the resolver saw only the matched name', async () => {
+    const d = deps()
+    const [item] = await resolveIdentifiedItems([{ name: 'banana', estimatedGrams: 120, said: 'banana smoothie' }], d)
+    expect(item.sourceRef).toContain('you said "banana smoothie"')
+  })
+  it('no "said" and a full match: no note', async () => {
+    const [item] = await resolveIdentifiedItems([{ name: 'banana', estimatedGrams: 120 }], deps())
+    expect(item.sourceRef ?? '').not.toContain('you said')
+  })
+})
+
+describe('spoken words are remembered on a partial match', () => {
+  it('sets `said` on a partial match and not on a full one', async () => {
+    const [part] = await resolveIdentifiedItems([{ name: 'banana', estimatedGrams: 120, said: 'banana smoothie' }], deps())
+    expect(part.said).toBe('banana smoothie')
+    expect(part.confidence).toBe('medium') // a stand-in is never shown as "high"
+    const [full] = await resolveIdentifiedItems([{ name: 'banana', estimatedGrams: 120 }], deps())
+    expect(full.said).toBeUndefined()
   })
 })

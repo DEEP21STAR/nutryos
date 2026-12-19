@@ -107,3 +107,42 @@ test("Subway order (Deep's real voice phrase) resolves to Subway's own numbers o
     await page.screenshot({ path: `${SHOTS}/subway_confirm_${engine(info.project.name)}.png` })
   }
 })
+
+test('a typed/voice meal has no photo scrim over its panel (it drew a black band in the light theme)', async ({ app: page }) => {
+  await typeAndSend(page, 'two eggs')
+  await expect(page.getByRole('heading', { name: 'Confirm meal' })).toBeVisible()
+  await expect(page.getByTestId('photo-scrim')).toHaveCount(0)
+  // With no photo involved, the range note must not claim weights were guessed from one.
+  await expect(page.getByTestId('range-note')).toContainText('typical serving sizes')
+  await expect(page.getByText('guessed from a photo')).toHaveCount(0)
+})
+
+test("Domino's order: 2 slices resolve to the official per-slice numbers with a Domino's badge, offline, no AI", async ({ app: page }) => {
+  const seen = watch(page)
+  await typeAndSend(page, "two slices of Dominos pepperoni")
+  await expect(page.getByRole('heading', { name: 'Confirm meal' })).toBeVisible()
+  await expect(page.getByTestId('needs-numbers')).toHaveCount(0)
+  await expect(page.getByTestId('source-badge')).toContainText("Domino's NZ official")
+  await expect(page.getByText('guessed from a photo')).toHaveCount(0)
+  expect(seen.functionCalls).toBe(0)
+})
+
+test('a partial match says what you said and what it found, so a stand-in is never silent ("pineapple lump" is not pineapple)', async ({ app: page }) => {
+  const seen = watch(page)
+  await typeAndSend(page, 'a pineapple lump')
+  await expect(page.getByRole('heading', { name: 'Confirm meal' })).toBeVisible()
+  await expect(page.getByText('you said "pineapple lump"').first()).toBeVisible()
+  // A way out: estimate what was SAID. It asks consent first, and nothing is sent until the user chooses.
+  const offer = page.getByRole('button', { name: 'Estimate "pineapple lump" with AI' })
+  await expect(offer).toBeVisible()
+  await offer.click()
+  await expect(page.getByRole('button', { name: 'Allow once', exact: true })).toBeVisible()
+  expect(seen.functionCalls).toBe(0)
+})
+
+test('"a bottle of L&P" reaches the confirm screen as its own item with a way to add numbers (it used to vanish)', async ({ app: page }) => {
+  await typeAndSend(page, 'a bottle of L&P')
+  await expect(page.getByRole('heading', { name: 'Confirm meal' })).toBeVisible()
+  await expect(page.locator('input[value="l&p"]').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Estimate with AI' }).first()).toBeVisible()
+})

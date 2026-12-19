@@ -76,6 +76,13 @@ export function TodayRing({
           opacity: 0.55,
         }}
       />
+      {/* Slow aurora: a blurred conic sweep that turns behind the ring, in the ring's own state colours. */}
+      <div
+        aria-hidden
+        data-testid="ring-aurora"
+        className="ring-aurora pointer-events-none absolute rounded-full"
+        style={{ ['--aur' as string]: isHealthy ? 'var(--ux-accent-a)' : ringColor, ['--aur2' as string]: isHealthy ? 'var(--ux-accent-b)' : ringColor }}
+      />
       {/* Dial bezel: 72 ticks around the ring, lit up to today's calorie progress, with a slow running glint. */}
       <svg
         aria-hidden

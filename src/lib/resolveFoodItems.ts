@@ -125,12 +125,19 @@ export async function resolveLocally(item: IdentifiedItem, deps: ResolveDeps): P
     if (cur) {
       const food = cur.item
       const grams = validGrams(item.estimatedGrams) ? item.estimatedGrams : food.serving.grams
-      const exact = cur.queryCoverage === 1 && cur.score >= 0.9
-      return buildItem(food.name, grams, per100gToOff(food.per100g, food.name), {
+      // A partial match (some of the words said were not explained by the food found) is kept, since it is
+      // often a fair stand-in, but the row says so in plain words instead of silently showing just the food name.
+      const partial = cur.queryCoverage < 1 || !!item.said
+      const exact = cur.queryCoverage === 1 && cur.score >= 0.9 && !partial
+      const said = (item.said ?? query).trim()
+      const built = buildItem(food.name, grams, per100gToOff(food.per100g, food.name), {
         source: 'curated',
         confidence: exact ? food.confidence : 'medium',
-        sourceRef: `${food.source.db} ${food.source.id}`,
+        sourceRef:
+          `${food.source.db} ${food.source.id}` +
+          (partial ? ` · you said "${said}", closest food found is "${food.name}": check it is right` : ''),
       })
+      return partial ? { ...built, said } : built
     }
   } catch {
     /* table failed to load: carry on */

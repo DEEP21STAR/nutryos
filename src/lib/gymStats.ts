@@ -1,4 +1,4 @@
-import { bestByExercise, epley1RM, normName, sessionVolume, type StrengthSession } from '@/lib/strength'
+import { bestByExercise, epley1RM, normName, notifyGymChange, sessionVolume, type StrengthSession } from '@/lib/strength'
 
 /** Pure helpers for the "My gym" panel. Everything is derived from the local strength sessions: nothing is sent anywhere. */
 
@@ -97,4 +97,59 @@ export function liftSeries(sessions: StrengthSession[], name: string, limit = 12
     if (best > 0) out.push({ at: s.startedAt, best1RM: Math.round(best) })
   }
   return out.slice(-limit)
+}
+
+// ── Weekly plan: which routine on which weekday ────────────────────────────────────────────────
+export const WEEK_PLAN_KEY = 'nutryos-gym-plan-v1'
+/** Index 0 = Monday … 6 = Sunday. Each entry is a routine id, or null for a rest day. */
+export type WeekPlan = (string | null)[]
+export const EMPTY_PLAN: WeekPlan = [null, null, null, null, null, null, null]
+
+export function loadWeekPlan(): WeekPlan {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WEEK_PLAN_KEY) ?? 'null')
+    if (Array.isArray(raw) && raw.length === 7) return raw.map((x) => (typeof x === 'string' && x ? x : null))
+  } catch { /* unreadable: start empty */ }
+  return [...EMPTY_PLAN]
+}
+export function saveWeekPlan(p: WeekPlan): boolean {
+  try { localStorage.setItem(WEEK_PLAN_KEY, JSON.stringify(p)); notifyGymChange(); return true } catch { return false }
+}
+/** Monday-first weekday index for a date (Mon = 0 … Sun = 6), in the device's local time. */
+export function weekdayIndex(d: Date): number { return (d.getDay() + 6) % 7 }
+
+/** Cycle a day through: rest -> routine 1 -> routine 2 … -> rest. A routine that was deleted counts as rest. */
+export function cycleDay(plan: WeekPlan, day: number, routines: { id: string }[]): WeekPlan {
+  const next = [...plan]
+  const ids = routines.map((r) => r.id)
+  const at = plan[day] ? ids.indexOf(plan[day] as string) : -1
+  const i = at + 1
+  next[day] = i >= 0 && i < ids.length ? ids[i] : null
+  return next
+}
+
+/** Today's planned routine, or null on a rest day / unplanned day / deleted routine. */
+export function todaysRoutine<R extends { id: string }>(plan: WeekPlan, routines: R[], now: Date): R | null {
+  const id = plan[weekdayIndex(now)]
+  return (id && routines.find((r) => r.id === id)) || null
+}
+
+/**
+ * What to try next on a lift, from last time's sets. Double progression, a common rule of thumb and NOT a prescription:
+ * when every set at the heaviest weight reached the top of the rep range, add a small step; otherwise keep the weight and
+ * chase one more rep. Returns null when there is no history, or the last sets are not usable.
+ */
+export function progressionHint(lastSets: { weightKg: number; reps: number }[] | null, topReps = 10): { text: string; weightKg: number } | null {
+  const sets = (lastSets ?? []).filter((s) => s.weightKg > 0 && s.reps > 0)
+  if (!sets.length) return null
+  const top = Math.max(...sets.map((s) => s.weightKg))
+  const atTop = sets.filter((s) => s.weightKg === top)
+  const minReps = Math.min(...atTop.map((s) => s.reps))
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10))
+  if (minReps >= topReps) {
+    const step = top >= 60 ? 2.5 : top >= 20 ? 1.25 : 0.5
+    const w = Math.round((top + step) * 100) / 100
+    return { weightKg: w, text: `You hit ${minReps} reps at ${fmt(top)} kg. Try ${fmt(w)} kg.` }
+  }
+  return { weightKg: top, text: `Stay at ${fmt(top)} kg and aim for ${minReps + 1} reps on every set.` }
 }
