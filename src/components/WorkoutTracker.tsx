@@ -69,13 +69,25 @@ export function WorkoutTracker({
 
   return (
     <>
-      <div className="glass-card card-tone card-tone-energy mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+      <div className="glass-card card-tone card-tone-energy mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-2 p-3">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
             <Flame size={18} style={{ color: WORKOUT_COLOR, filter: `drop-shadow(0 0 5px ${WORKOUT_COLOR})` }} />
-            <span className="text-body font-semibold">Workouts</span>
+            <div className="min-w-0">
+              <span className="block text-body font-semibold">Workouts</span>
+              <span className="block text-caption text-text-tertiary">{totalBurned > 0 ? `${totalBurned} kcal burned` : 'None today'}</span>
+            </div>
           </div>
-          <span className="text-caption text-text-tertiary">{totalBurned > 0 ? `${totalBurned} kcal burned` : 'None today'}</span>
+          <button
+            onClick={() => {
+              hapticTap()
+              setShowForm(true)
+            }}
+            className="min-h-11 shrink-0 rounded-xl border px-3 py-2 text-caption font-semibold transition active:scale-95"
+            style={{ borderColor: `${WORKOUT_COLOR}66`, backgroundColor: `${WORKOUT_COLOR}1a`, color: WORKOUT_COLOR }}
+          >
+            + Log a workout
+          </button>
         </div>
 
         {workouts && workouts.length > 0 && (
@@ -103,16 +115,6 @@ export function WorkoutTracker({
           </div>
         )}
 
-        <button
-          onClick={() => {
-            hapticTap()
-            setShowForm(true)
-          }}
-          className="min-h-11 rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
-          style={{ borderColor: `${WORKOUT_COLOR}66`, backgroundColor: `${WORKOUT_COLOR}1a`, color: WORKOUT_COLOR }}
-        >
-          + Log a workout
-        </button>
       </div>
 
       {showForm && userId && (

@@ -16,7 +16,7 @@ export function CloudAiConsentSheet({
   /** What would be sent, shown verbatim so the user sees exactly what leaves the phone. */
   foodNames: string[]
   /** 'label' = a nutrition-panel photo is sent (barcode fallback); 'photo' = a meal photo plus its note; 'fix' = the user's Fix-it words and the item names. */
-  kind?: 'estimate' | 'label' | 'photo' | 'fix'
+  kind?: 'estimate' | 'label' | 'photo' | 'fix' | 'exercise'
   onChoose: (choice: CloudAiChoice) => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -32,10 +32,12 @@ export function CloudAiConsentSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <h3 id="cloud-ai-title" className="text-subtitle font-semibold text-text-primary">
-          {kind === 'label' ? 'Read the label with AI?' : kind === 'photo' ? 'Scan the photo with AI?' : kind === 'fix' ? 'Ask the AI to fix this?' : 'Estimate with AI?'}
+          {kind === 'exercise' ? 'Identify the exercise with AI?' : kind === 'label' ? 'Read the label with AI?' : kind === 'photo' ? 'Scan the photo with AI?' : kind === 'fix' ? 'Ask the AI to fix this?' : 'Estimate with AI?'}
         </h3>
         <p className="text-body text-text-secondary">
-          {kind === 'label'
+          {kind === 'exercise'
+            ? "Exercise photo sends the photo to Google's free AI, which may use it to improve their products. It only names the exercise. Nothing else about you is sent."
+            : kind === 'label'
             ? "Photo scan sends the label photo to Google's free AI, which may use it to improve their products. Nothing else about you is sent."
             : kind === 'photo'
               ? "Photo scan sends the photo (and your note, if you added one) to Google's free AI, which may use it to improve their products. Nothing else about you is sent. Stay private keeps it on this phone and you add the food by hand."

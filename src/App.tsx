@@ -39,6 +39,7 @@ import { hasSeenTour, markTourSeen } from '@/lib/guidance'
 // app after App.tsx itself, and were previously all precached into the main bundle even though
 // most sessions never open Settings, Together mode, or Progress photos. Named exports (not
 // default), so each needs the .then() unwrap — React.lazy only accepts a `{ default }` shape.
+const WeeklyReviewCard = lazy(() => import('@/components/WeeklyReviewCard').then((m) => ({ default: m.WeeklyReviewCard })))
 const TrainingTab = lazy(() => import('@/components/TrainingTab').then((m) => ({ default: m.TrainingTab })))
 const TrendsHistory = lazy(() => import('@/components/TrendsHistory').then((m) => ({ default: m.TrendsHistory })))
 const VoiceCapture = lazy(() => import('@/components/VoiceCapture').then((m) => ({ default: m.VoiceCapture })))
@@ -734,6 +735,11 @@ export default function App() {
           <div className="flex min-w-0 flex-col">
           {/* Phase 5, Trends & History — real weekly calorie bar chart + weight trend (or its
               honest empty state). */}
+          {userId && (
+            <Suspense fallback={null}>
+              <WeeklyReviewCard userId={userId} goals={goals ?? DEFAULT_GOALS} />
+            </Suspense>
+          )}
           <Suspense fallback={<ScreenFallback />}>
             <TrendsHistory userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
           </Suspense>

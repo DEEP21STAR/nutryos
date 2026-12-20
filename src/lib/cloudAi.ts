@@ -102,7 +102,7 @@ export function describeAiFailure(e: unknown): string {
 }
 
 /** The only fields the app may send to the edge function: food text, a photo, and portion words. Nothing about the person. */
-const ALLOWED_BODY_KEYS = new Set(['imageBase64', 'mimeType', 'split', 'note', 'conversation', 'estimate', 'label', 'fix'])
+const ALLOWED_BODY_KEYS = new Set(['imageBase64', 'mimeType', 'split', 'note', 'conversation', 'estimate', 'label', 'fix', 'exercise'])
 
 /**
  * Every cloud AI request goes through here (photo, text, estimate, label, fix). It refuses in
@@ -245,4 +245,21 @@ export async function readLabelViaCloud(photo: Blob): Promise<LabelReading | nul
   if (error) throw new Error(`Label reading unavailable: ${error.message}`)
   if (data?.error) throw new Error(`Label reading unavailable: ${data.error}`)
   return parseLabelReading(data?.label)
+}
+
+export interface ExerciseGuess { exercise: string; confidence: 'high' | 'medium' | 'low'; equipment: string }
+
+/** Asks the cloud helper what exercise or machine a photo shows, choosing from `candidates`. Returns null when it cannot tell. */
+export async function identifyExerciseViaCloud(imageBase64: string, mimeType: string, candidates: string[]): Promise<ExerciseGuess | null> {
+  const { data, error } = await invokeIdentifyFood<{ exercise?: Partial<ExerciseGuess>; error?: string }>({ exercise: { imageBase64, mimeType, candidates } })
+  if (error) {
+    const body = await functionErrorText(error)
+    if (/imageBase64 and mimeType are required/i.test(body)) throw new AiServiceOutdatedError()
+    throw new Error(`Exercise photo service unreachable: ${error.message}`)
+  }
+  if (data?.error) throw new Error(`Exercise photo service error: ${data.error}`)
+  const name = String(data?.exercise?.exercise ?? '').trim()
+  if (!name) return null
+  const c = data?.exercise?.confidence
+  return { exercise: name.slice(0, 60), confidence: c === 'high' || c === 'medium' ? c : 'low', equipment: String(data?.exercise?.equipment ?? '').slice(0, 40) }
 }

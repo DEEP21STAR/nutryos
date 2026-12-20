@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dumbbell, Trash2 } from 'lucide-react'
 import { loadWeekPlan, progressionHint, todaysRoutine } from '@/lib/gymStats'
 import { GymHub } from '@/components/GymHub'
 import { SetVoiceButton } from '@/components/SetVoiceButton'
-import { LiftFigure } from '@/components/LiftFigure'
+import { ExercisePhotoButton } from '@/components/ExercisePhotoButton'
+import { countPatternFor } from '@/lib/repCounter'
+import { FigureSexPick, LiftFigure } from '@/components/LiftFigure'
+import { howToUrl } from '@/lib/gymStats'
+const MimiNotes = lazy(() => import('@/components/MimiNotes')) // large exercise data: loads only when a lift is shown
+const RepCamera = lazy(() => import('@/components/RepCamera').then((m) => ({ default: m.RepCamera }))) // pose library + model load only when the camera is opened
 import { parseSetPhrase } from '@/lib/setPhrase'
 import { prefersReducedMotion } from '@/lib/utils'
-import { hapticSuccess, hapticTap } from '@/lib/haptics'
+import { hapticCelebrate, hapticSuccess, hapticTap } from '@/lib/haptics'
+import { fireConfetti } from '@/lib/confetti'
 import { WORKOUT_TYPES, estimateCaloriesBurned } from '@/lib/workouts'
 import { insertWorkout, WorkoutTableMissingError } from '@/lib/workoutsRepo'
 import { listWeightLogsSince } from '@/lib/weightRepo'
@@ -89,7 +95,7 @@ function StrengthLogInner({ userId }: { userId: string }) {
 
   return (
     <>
-      <div className="glass-card card-tone card-tone-violet mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
+      <div className="glass-card card-tone card-tone-violet mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-2 p-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Dumbbell size={18} style={{ color: STRENGTH_COLOR, filter: `drop-shadow(0 0 5px ${STRENGTH_COLOR})` }} />
@@ -219,7 +225,25 @@ function SessionSheet({
   const r = parseInt(reps, 10)
   const canAdd = !!session && normName(exercise) !== '' && validSet(w, r)
 
-  const update = (next: StrengthSession) => onChange(sessions.map((s) => (s.id === next.id ? next : s)))
+  const announced = useRef(new Set<string>())
+  const [pr, setPr] = useState<string | null>(null)
+  const prTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(prTimer.current), [])
+  /** A short celebration the moment a set beats an earlier record (never for the first time you log a lift). */
+  const celebrate = (next: StrengthSession, all: StrengthSession[]) => {
+    const fresh = detectPRs(next, all).filter((p) => !announced.current.has(`${p.exercise}|${p.kind}|${p.value}`))
+    if (fresh.length === 0) return
+    for (const p of fresh) announced.current.add(`${p.exercise}|${p.kind}|${p.value}`)
+    const lead = fresh.find((p) => p.kind === 'estimated 1RM') ?? fresh[0]
+    setPr(`New personal best: ${lead.exercise}, ${lead.kind === 'estimated 1RM' ? 'estimated 1 rep max' : 'heaviest set'} ${kg(lead.value)} kg`)
+    hapticCelebrate(); fireConfetti()
+    clearTimeout(prTimer.current); prTimer.current = setTimeout(() => setPr(null), 4500)
+  }
+  const update = (next: StrengthSession) => {
+    const all = sessions.map((s) => (s.id === next.id ? next : s))
+    onChange(all)
+    celebrate(next, all)
+  }
 
   const add = () => {
     if (!session || !canAdd) return
@@ -230,6 +254,8 @@ function SessionSheet({
     if (autoRest) startRest(restLen)
   }
 
+  const [camOpen, setCamOpen] = useState(false)
+  const camPattern = exercise.trim() ? countPatternFor(exercise) : null
   const [heard, setHeard] = useState<{ text: string; undo: StrengthSession } | { text: string; undo: null } | null>(null)
   /** A spoken set: apply it, say what was understood, and keep the previous session so it can be undone. */
   const onSpoken = (said: string) => {
@@ -322,6 +348,19 @@ function SessionSheet({
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-bg-primary" role="dialog" aria-label="Strength session">
+      {camOpen && camPattern && (
+        <Suspense fallback={null}>
+          <RepCamera
+            pattern={camPattern}
+            exercise={exercise}
+            onClose={() => setCamOpen(false)}
+            onUse={(n) => {
+              setReps(String(n)); setCamOpen(false)
+              setHeard({ text: `Camera counted ${n} ${n === 1 ? 'rep' : 'reps'}. Add the weight and tap Add set.`, undo: null })
+            }}
+          />
+        </Suspense>
+      )}
       <div className="glass flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3">
         <button onClick={onClose} className="text-caption text-text-tertiary">Close</button>
         <h2 className="text-caption uppercase tracking-wide text-text-secondary">Strength · {sessionMinutes(session)} min</h2>
@@ -336,8 +375,21 @@ function SessionSheet({
         )}
 
         <div>
+          {pr && (
+            <div role="status" data-testid="pr-banner" className="mb-3 flex items-center gap-2 rounded-2xl px-4 py-3 text-body font-semibold" style={{ background: 'linear-gradient(135deg, color-mix(in oklab, #ffb800 28%, transparent), color-mix(in oklab, #34d399 22%, transparent))', border: '1px solid color-mix(in oklab, #ffb800 55%, transparent)', boxShadow: '0 0 24px color-mix(in oklab, #ffb800 30%, transparent)' }}>
+              <span aria-hidden="true">🏆</span><span>{pr}</span>
+            </div>
+          )}
           <div className="mb-3">
             <SetVoiceButton onText={onSpoken} accent={STRENGTH_COLOR} />
+            <div className="mt-2"><ExercisePhotoButton accent={STRENGTH_COLOR} onPick={(n) => pickExercise(canonicalName(n, sessions))} /></div>
+            {camPattern && (
+              <button type="button" onClick={() => setCamOpen(true)} data-testid="open-rep-camera"
+                className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-body font-semibold"
+                style={{ borderColor: `${STRENGTH_COLOR}66`, color: STRENGTH_COLOR, background: `${STRENGTH_COLOR}12` }}>
+                Count reps with the camera
+              </button>
+            )}
             {heard && (
               <p className="mt-2 rounded-xl px-3 py-2 text-sm" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 7%, transparent)' }} role="status" data-testid="set-voice-result">
                 {heard.text}{' '}
@@ -374,8 +426,13 @@ function SessionSheet({
         </div>
 
         {normName(exercise) !== '' && (
-          <div className="rounded-xl p-3" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 5%, transparent)' }} data-testid="session-figure">
+          <div className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 5%, transparent)' }} data-testid="session-figure">
             <LiftFigure name={exercise} calm={prefersReducedMotion()} />
+            <div className="flex items-center justify-between gap-2">
+              <FigureSexPick />
+              <a href={howToUrl(exercise)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${exercise} (opens in a new tab)`} className="text-caption underline text-text-secondary">How to do it</a>
+            </div>
+            <Suspense fallback={null}><MimiNotes name={exercise} /></Suspense>
           </div>
         )}
 

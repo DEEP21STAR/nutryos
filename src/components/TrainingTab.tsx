@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import { TrainingDashboard } from '@/components/TrainingDashboard'
+import { BodyCard } from '@/components/BodyFigure'
 import { WeightSummaryTiles } from '@/components/BodyTrends'
 import { personalBests } from '@/lib/gymStats'
 import { GYM_CHANGE_EVENT, loadSessions } from '@/lib/strength'
@@ -63,7 +64,7 @@ function WeightLine({ points }: { points: WeightLog[] }) {
   )
 }
 
-function WeightCard({ userId, onLogWeight }: { userId: string; onLogWeight: () => void }) {
+function useWeights(userId: string): WeightLog[] | null {
   const [logs, setLogs] = useState<WeightLog[] | null>(null)
   useEffect(() => {
     const since = new Date(Date.now() - 180 * 864e5).toISOString()
@@ -72,6 +73,10 @@ function WeightCard({ userId, onLogWeight }: { userId: string; onLogWeight: () =
     listWeightLogsSince(userId, since).then((r) => { if (alive) setLogs(mergeWeights(r, local)) }).catch(() => { if (alive) setLogs(local) })
     return () => { alive = false }
   }, [userId])
+  return logs
+}
+
+function WeightCard({ logs, onLogWeight }: { logs: WeightLog[] | null; onLogWeight: () => void }) {
   const sorted = useMemo(() => [...(logs ?? [])].sort((a, b) => Date.parse(a.loggedAt) - Date.parse(b.loggedAt)), [logs])
   return (
     <section aria-label="Weight" className="glass-card card-tone card-tone-violet mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-2 p-4" data-testid="training-weight">
@@ -92,11 +97,14 @@ function WeightCard({ userId, onLogWeight }: { userId: string; onLogWeight: () =
 
 /** The Training tab: lifting trends, personal bests and weight in one place. */
 export function TrainingTab({ userId, onLogWeight }: { userId: string; onLogWeight: () => void }) {
+  const logs = useWeights(userId)
+  const latest = logs && logs.length ? [...logs].sort((a, b) => Date.parse(a.loggedAt) - Date.parse(b.loggedAt))[logs.length - 1].weightKg : null
   return (
     <div className="flex min-w-0 flex-col pb-4">
+      <BodyCard latestWeightKg={latest} />
       <TrainingDashboard userId={userId} />
       <PersonalBests userId={userId} />
-      <WeightCard userId={userId} onLogWeight={onLogWeight} />
+      <WeightCard logs={logs} onLogWeight={onLogWeight} />
     </div>
   )
 }

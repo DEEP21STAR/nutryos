@@ -155,12 +155,12 @@ test('Today at a glance: right under the ring on a phone (first screen), top of 
   expect(g2!.x).toBeGreaterThan(ring2!.x + ring2!.width) // right-hand column
 })
 
-test('My gym: an empty weekly-volume chart says what fills it instead of showing blank bars', async ({ app: page }) => {
+test('Training tab: with no sessions it says what fills it instead of showing blank charts', async ({ app: page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await openToday(page)
-  await expect(page.getByTestId('gym-vol-empty')).toBeVisible()
-  await expect(page.getByTestId('gym-vol-empty')).toContainText('Finish a strength session')
-  await expect(page.getByTestId('gym-vol-peak')).toHaveCount(0)
+  await page.getByRole('button', { name: /Training/ }).click()
+  await expect(page.getByTestId('td-empty')).toContainText('Finish a session')
+  await expect(page.getByTestId('pb-empty')).toBeVisible()
 })
 
 test('desktop Today at 1280x800: the stuck hero column keeps "Log a meal" above the tab bar', async ({ app: page }) => {

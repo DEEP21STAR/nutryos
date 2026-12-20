@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+const DepthViewer = lazy(() => import('@/components/DepthViewer').then((m) => ({ default: m.DepthViewer }))) // depth worker + model load only when asked
 import { Lock } from 'lucide-react'
 import { StyledImg, type PhotoLook } from '@/components/StyledImg'
 import { stylizeBlob } from '@/lib/avatarStyle'
@@ -52,6 +53,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
   const [selectingPose, setSelectingPose] = useState(false)
   const [capturingPose, setCapturingPose] = useState<Pose | null>(null)
   const [viewing, setViewing] = useState<ProgressPhoto | null>(null)
+  const [view3d, setView3d] = useState<string | null>(null)
   const [compareMode, setCompareMode] = useState(false)
   const [compareIds, setCompareIds] = useState<string[]>([])
   // how photos are SHOWN (real photo or an on-device avatar of it) and how NEW ones are SAVED
@@ -296,11 +298,20 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
         />
       )}
 
+      {view3d && (
+        <Suspense fallback={null}>
+          <DepthViewer src={view3d} onClose={() => setView3d(null)} />
+        </Suspense>
+      )}
+
       {viewing && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg-primary/95 p-6">
           <StyledImg src={urls[viewing.id]} look={look} className="max-h-[60vh] w-full rounded-xl object-contain" />
           <p className="text-caption text-text-tertiary">{viewing.takenAt.slice(0, 10)}</p>
           <div className="flex gap-3">
+            <button onClick={() => setView3d(urls[viewing.id])} disabled={!urls[viewing.id]} className="glass rounded-full px-5 py-2 text-caption text-accent-health" data-testid="view-3d">
+              View in 3D
+            </button>
             <button onClick={() => handleShare(viewing)} className="glass rounded-full px-5 py-2 text-caption text-accent-ai">
               Share
             </button>

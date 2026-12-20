@@ -132,6 +132,14 @@ const LABEL_SYSTEM_PROMPT =
   "'carbs_g' is Carbohydrate (total), not sugars. If the photo is not a nutrition panel or is unreadable, respond " +
   '{"name":"","serving_g":null,"per_100g":null,"per_serving":null}.';
 
+// Exercise-photo path. Image plus a list of exercise names to choose from; no user data is sent with it.
+const EXERCISE_SYSTEM_PROMPT =
+  "You identify the exercise a person is doing, or the gym equipment or machine shown, in a photo. Respond ONLY with JSON: " +
+  '{"exercise":string,"confidence":"high"|"medium"|"low","equipment":string}. ' +
+  "If a list of candidate exercise names is given, choose the closest candidate and copy its name exactly; if none fits, give a short common name. " +
+  "If the photo shows neither an exercise nor gym equipment, respond " +
+  '{"exercise":"","confidence":"low","equipment":""}. Never estimate repetitions, sets, weights or anyone\'s body measurements.';
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -299,6 +307,30 @@ Deno.serve(async (req: Request) => {
       const geminiJson = await geminiRes.json();
       const parsed = extractJson(geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text);
       return jsonResponse({ label: parsed }, 200);
+    }
+
+    // Exercise path (NUTRYOS): a photo of an exercise or machine -> the exercise name, chosen from the app's own list.
+    // Behind the same cloud-AI consent as every other photo path. Returns a name only; the app never takes reps or weight from it.
+    if (body?.exercise && typeof body.exercise === "object") {
+      const { imageBase64: exImg, mimeType: exMime, candidates } = body.exercise as { imageBase64?: unknown; mimeType?: unknown; candidates?: unknown };
+      if (typeof exImg !== "string" || typeof exMime !== "string" || exImg.length > 8_000_000) {
+        return jsonResponse({ error: "exercise.imageBase64 and exercise.mimeType are required (max ~6 MB)" }, 400);
+      }
+      const names = Array.isArray(candidates) ? candidates.slice(0, 150).map((c) => String(c).slice(0, 60)) : [];
+      const hint = names.length > 0 ? `Candidate exercises: ${names.join("; ")}.` : "No candidate list.";
+      const { res: geminiRes, lastDetail } = await callGeminiWithRetry(apiKey, {
+        systemInstruction: { parts: [{ text: EXERCISE_SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts: [{ text: `What exercise or equipment is this? ${hint}` }, { inlineData: { mimeType: exMime, data: exImg } }] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 256, responseMimeType: "application/json" },
+      });
+      if (!geminiRes) return jsonResponse({ error: "Gemini API call never completed (timed out or unreachable)" }, 504);
+      if (!geminiRes.ok) {
+        const detail = geminiRes.status === 503 || geminiRes.status === 429 ? lastDetail : await geminiRes.text();
+        return jsonResponse({ error: `Gemini API error (${geminiRes.status}) after retries: ${detail.slice(0, 300)}` }, 502);
+      }
+      const geminiJson = await geminiRes.json();
+      const parsed = extractJson(geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text);
+      return jsonResponse({ exercise: parsed }, 200);
     }
 
     // Fix path (NUTRYOS Phase 4): plain-words correction of an existing result. Only words + food names
