@@ -1,3 +1,4 @@
+import { LookSettings } from '@/components/LookPicker'
 import { useEffect, useState } from 'react'
 import { Images, Zap, Palette, Snowflake, Crown, ShieldCheck, Download, FlaskConical, CircleHelp } from 'lucide-react'
 import { applyTheme, type Theme } from '@/lib/theme'
@@ -152,6 +153,7 @@ export function SettingsPanel({
                 flashToast('Profile picture saved')
               }}
             />
+            <LookSettings accent="#34d399" />
             <div className="flex flex-col gap-1.5">
               <label className="text-caption text-text-tertiary">
                 Your name — shown in the footer's "Built with care for…" line

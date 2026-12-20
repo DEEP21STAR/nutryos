@@ -11,7 +11,7 @@ import { DAILY_VALUES, percentDV } from '@/lib/micronutrients'
 import { isPremiumUnlocked } from '@/lib/premium'
 import { badgeLabel, canLogMeal, isChainPublished, itemNeedsNumbers, itemsNeedingNumbers } from '@/lib/mealGuards'
 import { bigMealNote, checkPortion, kcalRange, suggestedGrams } from '@/lib/portionGuard'
-import { estimateMacrosViaCloud, getCloudAiOptIn, setCloudAiOptIn } from '@/lib/cloudAi'
+import { describeAiFailure, estimateMacrosViaCloud, getCloudAiOptIn, setCloudAiOptIn } from '@/lib/cloudAi'
 import { itemFromAiEstimate } from '@/lib/resolveFoodItems'
 import { rescalePortion, type PortionBase } from '@/lib/portion'
 import { CloudAiConsentSheet, type CloudAiChoice } from '@/components/CloudAiConsentSheet'
@@ -192,8 +192,8 @@ export function ConfirmLog({
         }),
       )
       if (estimates.some((e) => !e)) setAiError("The AI couldn't estimate that one. Please type the numbers in.")
-    } catch {
-      setAiError('AI estimate is unavailable right now. Please type the numbers in.')
+    } catch (e) {
+      setAiError(describeAiFailure(e))
     } finally {
       setAiBusy(false)
     }

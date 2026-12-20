@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { liftPattern, type LiftPattern } from '@/lib/liftPattern'
+import { figureBuild, loadBuild, LOOK_CHANGE_EVENT } from '@/lib/profileLook'
 import { figureColor, loadFigureSex, saveFigureSex, SEX_CHANGE_EVENT, type FigureSex } from '@/lib/profileSex'
 
 /** Joint positions in a 120x100 side-view box. Two key poses per movement; the figure eases between them. */
@@ -63,14 +64,25 @@ export function FigureSexPick() {
   )
 }
 
+function useBuild() {
+  const [b, setB] = useState(loadBuild)
+  useEffect(() => {
+    const on = () => setB(loadBuild())
+    window.addEventListener(LOOK_CHANGE_EVENT, on)
+    return () => window.removeEventListener(LOOK_CHANGE_EVENT, on)
+  }, [])
+  return b
+}
+
 export function LiftFigure({ name, calm }: { name: string; calm: boolean }) {
   const accent = figureColor(useFigureSex())
+  const shape = figureBuild(useBuild())
   const pat = liftPattern(name)
   const [a, b] = P[pat]
   const dur = '2.4s'
   const still = calm ? b : a
   const anim = (attr: string, values: string) => (calm ? null : <animate attributeName={attr} values={values} dur={dur} repeatCount="indefinite" calcMode="spline" keyTimes="0;.5;1" keySplines=".45 0 .25 1;.45 0 .25 1" />)
-  const stroke = { fill: 'none', stroke: accent, strokeWidth: 5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+  const stroke = { fill: 'none', stroke: accent, strokeWidth: shape.stroke, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
   return (
     <svg viewBox="0 0 120 100" className="h-28 w-full" role="img" aria-label={`${name}: animated ${pat} movement`}>
       <line x1="6" y1="94" x2="114" y2="94" stroke="color-mix(in oklab, var(--color-text-primary) 18%, transparent)" strokeWidth="2" strokeLinecap="round" />
@@ -78,7 +90,7 @@ export function LiftFigure({ name, calm }: { name: string; calm: boolean }) {
       <path d={spine(still)} {...stroke}>{anim('d', seq(spine, a, b))}</path>
       <path d={leg(still)} {...stroke}>{anim('d', seq(leg, a, b))}</path>
       <path d={arm(still)} {...stroke} stroke={`color-mix(in oklab, ${accent} 55%, white)`}>{anim('d', seq(arm, a, b))}</path>
-      <circle cx={still.head[0]} cy={still.head[1]} r="8" fill={accent}>{anim('cx', `${a.head[0]};${b.head[0]};${a.head[0]}`)}{anim('cy', `${a.head[1]};${b.head[1]};${a.head[1]}`)}</circle>
+      <circle cx={still.head[0]} cy={still.head[1]} r={shape.head} fill={accent}>{anim('cx', `${a.head[0]};${b.head[0]};${a.head[0]}`)}{anim('cy', `${a.head[1]};${b.head[1]};${a.head[1]}`)}</circle>
       <circle cx={still.wrist[0]} cy={still.wrist[1]} r="5.5" fill="#fbbf24">{anim('cx', `${a.wrist[0]};${b.wrist[0]};${a.wrist[0]}`)}{anim('cy', `${a.wrist[1]};${b.wrist[1]};${a.wrist[1]}`)}</circle>
     </svg>
   )

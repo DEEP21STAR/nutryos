@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dumbbell, Trash2 } from 'lucide-react'
-import { progressionHint } from '@/lib/gymStats'
+import { loadWeekPlan, progressionHint, todaysRoutine } from '@/lib/gymStats'
 import { GymHub } from '@/components/GymHub'
+import { SetVoiceButton } from '@/components/SetVoiceButton'
+import { LiftFigure } from '@/components/LiftFigure'
+import { parseSetPhrase } from '@/lib/setPhrase'
+import { prefersReducedMotion } from '@/lib/utils'
 import { hapticSuccess, hapticTap } from '@/lib/haptics'
 import { WORKOUT_TYPES, estimateCaloriesBurned } from '@/lib/workouts'
 import { insertWorkout, WorkoutTableMissingError } from '@/lib/workoutsRepo'
@@ -10,7 +14,7 @@ import { loadLocalWeights, mergeWeights, validWeightKg } from '@/lib/weightLocal
 import {
   addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet,
   saveSessions, sessionMinutes, sessionSetCount, sessionVolume, suggestExercises, validSet, upNext,
-  loadRoutines, saveRoutines, routineFromSession, upsertRoutine, GYM_CHANGE_EVENT,
+  loadRoutines, saveRoutines, routineFromSession, upsertRoutine, GYM_CHANGE_EVENT, START_WORKOUT_EVENT,
   type Routine, type StrengthSession,
 } from '@/lib/strength'
 
@@ -60,6 +64,20 @@ function StrengthLogInner({ userId }: { userId: string }) {
     },
     [userId],
   )
+
+  // "Start" on the Today card: resume the open session, else start today's planned routine, else a blank session.
+  useEffect(() => {
+    const go = () => {
+      const cur = loadSessions(userId)
+      if (!cur.some((x) => !x.endedAt)) {
+        const routine = todaysRoutine(loadWeekPlan(), loadRoutines(userId), new Date())
+        commit([...cur, newSession(new Date(), routine?.exercises)])
+      }
+      setOpen(true)
+    }
+    window.addEventListener(START_WORKOUT_EVENT, go)
+    return () => window.removeEventListener(START_WORKOUT_EVENT, go)
+  }, [userId, commit])
 
   const commitRoutines = (next: Routine[]) => {
     setRoutines(next)
@@ -212,6 +230,27 @@ function SessionSheet({
     if (autoRest) startRest(restLen)
   }
 
+  const [heard, setHeard] = useState<{ text: string; undo: StrengthSession } | { text: string; undo: null } | null>(null)
+  /** A spoken set: apply it, say what was understood, and keep the previous session so it can be undone. */
+  const onSpoken = (said: string) => {
+    if (!session) return
+    const known = suggestExercises('', sessions, 400)
+    const p = parseSetPhrase(said, known)
+    const name = canonicalName(p?.exercise ?? exercise, sessions)
+    if (!p || !name || p.weightKg === undefined || p.reps === undefined || !validSet(p.weightKg, p.reps)) {
+      setHeard({ text: `Heard "${said}", but I need an exercise, a weight and the reps. Try "bench press, sixty kilos, eight reps".`, undo: null })
+      return
+    }
+    hapticTap()
+    let next = session
+    for (let i = 0; i < p.sets; i++) next = addSet(next, name, p.weightKg, p.reps)
+    setExercise(name); setWeight(kg(p.weightKg)); setReps(String(p.reps))
+    update(next)
+    setHeard({ text: `Added ${name}: ${kg(p.weightKg)} kg × ${p.reps}${p.sets > 1 ? `, ${p.sets} sets` : ''}.`, undo: session })
+    if (autoRest) startRest(restLen)
+  }
+  const undoSpoken = () => { if (heard?.undo) { update(heard.undo); setHeard(null) } }
+
   const finish = () => {
     if (!session) return
     if (sessionSetCount(session) === 0) {
@@ -297,6 +336,15 @@ function SessionSheet({
         )}
 
         <div>
+          <div className="mb-3">
+            <SetVoiceButton onText={onSpoken} accent={STRENGTH_COLOR} />
+            {heard && (
+              <p className="mt-2 rounded-xl px-3 py-2 text-sm" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 7%, transparent)' }} role="status" data-testid="set-voice-result">
+                {heard.text}{' '}
+                {heard.undo && <button type="button" onClick={undoSpoken} className="font-semibold underline" data-testid="set-voice-undo">Undo</button>}
+              </p>
+            )}
+          </div>
           <label htmlFor="sl-ex" className="mb-1 block text-caption text-text-tertiary">Exercise</label>
           <input
             id="sl-ex"
@@ -326,23 +374,37 @@ function SessionSheet({
         </div>
 
         {normName(exercise) !== '' && (
+          <div className="rounded-xl p-3" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 5%, transparent)' }} data-testid="session-figure">
+            <LiftFigure name={exercise} calm={prefersReducedMotion()} />
+          </div>
+        )}
+
+        {normName(exercise) !== '' && (
           <div className="rounded-xl border border-white/10 bg-bg-secondary p-3">
             <p className="mb-2 text-caption text-text-tertiary">
               {lastTime ? `Last time: ${lastTime.map((s) => `${kg(s.weightKg)}×${s.reps}`).join(', ')}` : 'First time logging this exercise'}
             </p>
             {hint && <p data-testid="progression-hint" className="-mt-1 mb-2 text-caption text-accent-health">{hint.text} <span className="text-text-tertiary">A rule of thumb, your call.</span></p>}
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="min-w-[9.5rem] flex-1">
                 <label htmlFor="sl-w" className="mb-1 block text-caption text-text-tertiary">Weight (kg)</label>
-                <input id="sl-w" type="number" inputMode="decimal" min={0} step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+                <div className="flex items-center gap-1">
+                  <button type="button" aria-label="Weight down 2.5 kg" onClick={() => setWeight(kg(Math.max(0, (parseFloat(weight) || lastTime?.at(-1)?.weightKg || 0) - 2.5)))} className="h-10 w-10 shrink-0 rounded-lg border border-white/10 text-lg">−</button>
+                  <input id="sl-w" type="number" inputMode="decimal" min={0} step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-white/10 bg-bg-primary px-2 py-2 text-center text-body" />
+                  <button type="button" aria-label="Weight up 2.5 kg" onClick={() => setWeight(kg((parseFloat(weight) || lastTime?.at(-1)?.weightKg || 0) + 2.5))} className="h-10 w-10 shrink-0 rounded-lg border border-white/10 text-lg">+</button>
+                </div>
               </div>
-              <div className="flex-1">
+              <div className="min-w-[9.5rem] flex-1">
                 <label htmlFor="sl-r" className="mb-1 block text-caption text-text-tertiary">Reps</label>
-                <input id="sl-r" type="number" inputMode="numeric" min={1} step="1" value={reps} onChange={(e) => setReps(e.target.value)}
-                  className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
+                <div className="flex items-center gap-1">
+                  <button type="button" aria-label="Reps down 1" onClick={() => setReps(String(Math.max(1, (parseInt(reps, 10) || lastTime?.at(-1)?.reps || 1) - 1)))} className="h-10 w-10 shrink-0 rounded-lg border border-white/10 text-lg">−</button>
+                  <input id="sl-r" type="number" inputMode="numeric" min={1} step="1" value={reps} onChange={(e) => setReps(e.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-white/10 bg-bg-primary px-2 py-2 text-center text-body" />
+                  <button type="button" aria-label="Reps up 1" onClick={() => setReps(String(Math.min(100, (parseInt(reps, 10) || lastTime?.at(-1)?.reps || 0) + 1)))} className="h-10 w-10 shrink-0 rounded-lg border border-white/10 text-lg">+</button>
+                </div>
               </div>
-              <button onClick={add} disabled={!canAdd} className="rounded-lg px-4 py-2 text-body font-semibold disabled:opacity-40"
+              <button onClick={add} disabled={!canAdd} className="w-full rounded-lg px-4 py-3 text-body font-semibold disabled:opacity-40"
                 style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
                 Add set
               </button>

@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
-import { TodayTabIcon, ProgressTabIcon, TogetherTabIcon } from '@/components/TabIcons'
+import { TodayTabIcon, ProgressTabIcon, TogetherTabIcon, TrainingTabIcon } from '@/components/TabIcons'
 import { cn } from '@/lib/utils'
 
-export type TabKey = 'today' | 'progress' | 'together'
+export type TabKey = 'today' | 'progress' | 'training' | 'together'
 
 const TABS: Array<{ key: TabKey; label: string; Icon: typeof TodayTabIcon }> = [
   { key: 'today', label: 'Today', Icon: TodayTabIcon },
   { key: 'progress', label: 'Progress', Icon: ProgressTabIcon },
+  { key: 'training', label: 'Training', Icon: TrainingTabIcon },
   { key: 'together', label: 'Together', Icon: TogetherTabIcon },
 ]
 
@@ -16,6 +17,7 @@ const TABS: Array<{ key: TabKey; label: string; Icon: typeof TodayTabIcon }> = [
 const TAB_ACCENT: Record<TabKey, { color: string; glow: string }> = {
   today: { color: 'var(--color-accent-health)', glow: 'var(--glow-health)' },
   progress: { color: 'var(--color-accent-energy)', glow: 'var(--glow-energy)' },
+  training: { color: '#34d399', glow: 'rgb(52 211 153 / 0.55)' },
   together: { color: 'var(--color-accent-ai)', glow: 'var(--glow-ai)' },
 }
 
@@ -56,7 +58,7 @@ export function TabBar({ active, onChange, fab }: { active: TabKey; onChange: (t
                 tab so --ux-glow-sm picks up that tab's colour). Inactive keeps the bare icon+label. */}
             <span
               className={cn(
-                'flex flex-col items-center gap-1 rounded-2xl border px-5 py-1.5 transition-all duration-300',
+                'flex flex-col items-center gap-1 rounded-2xl border px-3 py-1.5 transition-all duration-300',
                 isActive ? '' : 'border-transparent',
               )}
               style={

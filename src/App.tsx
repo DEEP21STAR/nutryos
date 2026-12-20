@@ -39,7 +39,7 @@ import { hasSeenTour, markTourSeen } from '@/lib/guidance'
 // app after App.tsx itself, and were previously all precached into the main bundle even though
 // most sessions never open Settings, Together mode, or Progress photos. Named exports (not
 // default), so each needs the .then() unwrap — React.lazy only accepts a `{ default }` shape.
-const TrainingDashboard = lazy(() => import('@/components/TrainingDashboard').then((m) => ({ default: m.TrainingDashboard })))
+const TrainingTab = lazy(() => import('@/components/TrainingTab').then((m) => ({ default: m.TrainingTab })))
 const TrendsHistory = lazy(() => import('@/components/TrendsHistory').then((m) => ({ default: m.TrendsHistory })))
 const VoiceCapture = lazy(() => import('@/components/VoiceCapture').then((m) => ({ default: m.VoiceCapture })))
 const TogetherMode = lazy(() => import('@/components/TogetherMode').then((m) => ({ default: m.TogetherMode })))
@@ -625,7 +625,7 @@ export default function App() {
       <header className="relative p-4 text-center">
         <SettingsMenuButton onClick={() => setShowSettings(true)} />
         <h1 className="text-title">
-          {activeTab === 'today' ? 'Today' : activeTab === 'progress' ? 'Progress' : 'Together'}
+          {activeTab === 'today' ? 'Today' : activeTab === 'progress' ? 'Progress' : activeTab === 'training' ? 'Training' : 'Together'}
         </h1>
         {authError && (
           <p className="mt-1 text-caption text-text-tertiary">
@@ -686,7 +686,7 @@ export default function App() {
           {/* Meals + empty-state "Log a meal" CTA sit directly under the ring (reorder only) so the
               primary action isn't the 4th card down. */}
           {!isDesktop && glanceEl}
-          {userId && <TodayWorkoutStrip userId={userId} />}
+          {!isDesktop && userId && <TodayWorkoutStrip userId={userId} />}
           <MyFoodsChips refreshKey={meals.length} onQuickLog={handleQuickLog} />
           <div data-tour="timeline">
             <MealTimeline meals={meals} onAddMeal={() => setStage('mode-select')} />
@@ -702,6 +702,7 @@ export default function App() {
           </div>
           <div className="flex min-w-0 flex-col">
           {isDesktop && glanceEl}
+          {isDesktop && userId && <TodayWorkoutStrip userId={userId} />}
           <HealthyScoreGauge totals={totals} goals={goals ?? DEFAULT_GOALS} todaysMeals={meals} />
           <StreakBanner userId={userId} todaysMealCount={meals.length} displayName={displayName} />
           <SectionEyebrow tone="energy">Move</SectionEyebrow>
@@ -717,6 +718,12 @@ export default function App() {
         </div>
       )}
 
+      {activeTab === 'training' && userId && (
+        <Suspense fallback={<ScreenFallback />}>
+          <TrainingTab userId={userId} onLogWeight={() => setActiveTab('progress')} />
+        </Suspense>
+      )}
+
       {activeTab === 'progress' && (
         <div className="flex flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-4">
           <div className="flex min-w-0 flex-col">
@@ -730,12 +737,6 @@ export default function App() {
           <Suspense fallback={<ScreenFallback />}>
             <TrendsHistory userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
           </Suspense>
-          {/* Training trends from the gym log: weekly volume, training days, balance, strongest lifts. */}
-          {userId && (
-            <Suspense fallback={null}>
-              <TrainingDashboard userId={userId} />
-            </Suspense>
-          )}
           {/* Progress photos — private timeline + before/after compare + share, its own
               top-level section matching Achievements/TrendsHistory's pattern. */}
           {userId && (

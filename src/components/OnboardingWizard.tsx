@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { TodayRing } from '@/components/TodayRing'
 import { saveFigureSex } from '@/lib/profileSex'
+import { LookPicker } from '@/components/LookPicker'
 import { calculateGoals, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
 import type { Goals } from '@/lib/types'
 
-const STEPS = ['welcome', 'name', 'sex', 'age', 'height', 'weight', 'target', 'activity', 'goal', 'review'] as const
+const STEPS = ['welcome', 'name', 'sex', 'look', 'age', 'height', 'weight', 'target', 'activity', 'goal', 'review'] as const
 type Step = (typeof STEPS)[number]
 
 // Gendered personalization (Deep's real request) — once a sex is picked, every step after it
@@ -88,6 +89,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
     // name shouldn't gate access to the rest of onboarding the way the BMR-required fields do.
     name: true,
     sex: sex !== null,
+    look: true, // all optional
     age: parseFloat(age) > 0 && parseFloat(age) < 120,
     height: parseFloat(heightCm) > 50 && parseFloat(heightCm) < 260,
     weight: parseFloat(weightKg) > 20 && parseFloat(weightKg) < 400,
@@ -162,6 +164,12 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
                 Female
               </ChoiceButton>
             </div>
+          </StepCard>
+        )}
+
+        {step === 'look' && sex && (
+          <StepCard title="Your look" subtitle="Optional. Choose a build and an avatar, or add a selfie. It stays on this device and only shapes your workout figure.">
+            <LookPicker sex={sex} accent={themeColor} />
           </StepCard>
         )}
 

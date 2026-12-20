@@ -289,8 +289,24 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
       <SplashAurora />
       <div ref={introStampRef} data-testid="splash-greeting" className="absolute z-10 flex flex-col items-center gap-4 px-6" style={{ opacity: 0 }}>
         <div data-splash-anchor className="flex items-center justify-center" style={{ width: 72, height: 72 }}>
-          <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', filter: `drop-shadow(0 0 18px ${RING_COLOR})` }}>
-            <circle cx="50" cy="50" r="38" fill="none" stroke={RING_COLOR} strokeWidth="9" />
+          <svg viewBox="0 0 100 100" style={{ width: '100%', height: '100%', overflow: 'visible', filter: `drop-shadow(0 0 14px ${RING_COLOR})` }}>
+            <defs>
+              <linearGradient id="splash-ring-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#6ef3c8" /><stop offset="0.55" stopColor={RING_COLOR} /><stop offset="1" stopColor="#10d8ff" />
+              </linearGradient>
+            </defs>
+            {/* dial ticks, the same language as the Today ring's bezel */}
+            {Array.from({ length: 60 }, (_, i) => {
+              const a = (i / 60) * Math.PI * 2, major = i % 5 === 0
+              const r1 = 47.5, r2 = major ? 43.5 : 45.5
+              return <line key={i} x1={50 + Math.sin(a) * r1} y1={50 - Math.cos(a) * r1} x2={50 + Math.sin(a) * r2} y2={50 - Math.cos(a) * r2} stroke="#bffbe6" strokeWidth={major ? 1.3 : 0.7} opacity={major ? 0.85 : 0.4} />
+            })}
+            <circle cx="50" cy="50" r="38" fill="none" stroke="url(#splash-ring-grad)" strokeWidth="8" />
+            <circle cx="50" cy="50" r="31.5" fill="none" stroke="#bffbe6" strokeWidth="0.8" opacity="0.4" />
+            {/* a slow light sweeping around the ring */}
+            <g style={{ transformOrigin: '50px 50px', animation: 'splashRingSweep 3.2s linear infinite' }}>
+              <path d="M50 12 A38 38 0 0 1 82 31" fill="none" stroke="#ffffff" strokeWidth="3.2" strokeLinecap="round" opacity="0.9" />
+            </g>
           </svg>
         </div>
         <p

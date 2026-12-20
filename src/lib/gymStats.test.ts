@@ -140,3 +140,29 @@ describe('training dashboard stats', () => {
     expect(p.squat).toBe(2); expect(p.bench).toBe(1); expect(p.row).toBe(0)
   })
 })
+
+import { personalBests } from '@/lib/gymStats'
+describe('personalBests', () => {
+  const mk = (id: string, day: number, name: string, sets: [number, number][]): StrengthSession => ({
+    id, startedAt: new Date(2026, 10, day, 9).toISOString(), endedAt: new Date(2026, 10, day, 10).toISOString(),
+    exercises: [{ name, sets: sets.map(([w, r]) => ({ weightKg: w, reps: r, at: '' })) }],
+  } as StrengthSession)
+  it('keeps the best set per exercise with its date, strongest lift first', () => {
+    const list = [
+      mk('a', 2, 'Bench press', [[60, 8]]),
+      mk('b', 9, 'Bench press', [[70, 5], [62.5, 8]]),
+      mk('c', 5, 'Back squat', [[100, 5]]),
+    ]
+    const pb = personalBests(list)
+    expect(pb.map((p) => p.name)).toEqual(['Back squat', 'Bench press'])
+    const bench = pb[1]
+    expect(bench.heaviestKg).toBe(70)
+    expect(new Date(bench.heaviestAt).getDate()).toBe(9)
+    expect(bench.sessions).toBe(2)
+    expect(bench.best1RM).toBeGreaterThan(79)
+  })
+  it('ignores unfinished sessions', () => {
+    const open = { ...mk('x', 3, 'Deadlift', [[140, 3]]), endedAt: undefined } as StrengthSession
+    expect(personalBests([open])).toEqual([])
+  })
+})

@@ -777,8 +777,11 @@ body,
    .donation-pulse's glow-breathe but on text-shadow instead of box-shadow, since there's no box
    here to pulse. Electric Violet rather than the ring's own emerald so the name reads as a
    distinct pop against the greeting text, not a repeat of the logo color. */
+@keyframes splashRingSweep { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { [style*="splashRingSweep"] { animation: none !important; } }
 .splash-greeting-name {
-  color: var(--color-accent-ai);
+  /* lifted toward white: the plain violet read as dark-on-dark on a phone */
+  color: color-mix(in oklab, var(--color-accent-ai) 52%, white);
   animation: greetingNeonPulse 1.8s ease-in-out infinite;
 }
 @keyframes greetingNeonPulse {
@@ -826,6 +829,14 @@ body,
 .wg-b2 { animation-delay: 1.2s; animation-duration: 4.4s; } .wg-b3 { animation-delay: 2.3s; animation-duration: 3.4s; }
 @keyframes wg-rise { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .8; } 100% { transform: translateY(-48px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wg-level { transition: none; } .wg-wave-back, .wg-wave-front, .wg-bubbles circle { animation: none; } .wg-bubbles circle { opacity: .6; } }
+
+/* Workout glass (kettlebell) on Today: same motion as the water glass, its own class names so the two never share selectors. */
+.kg-level { transition: transform 900ms cubic-bezier(.22, 1, .36, 1); }
+.kg-wave-back { animation: wg-drift 7s linear infinite; }
+.kg-wave-front { animation: wg-drift 4.5s linear infinite reverse; }
+.kg-bubbles circle { animation: wg-rise 3.8s ease-in infinite; opacity: 0; }
+.kg-b2 { animation-delay: 1.2s; animation-duration: 4.4s; } .kg-b3 { animation-delay: 2.3s; animation-duration: 3.4s; }
+@media (prefers-reduced-motion: reduce) { .kg-level { transition: none; } .kg-wave-back, .kg-wave-front, .kg-bubbles circle { animation: none; } .kg-bubbles circle { opacity: 0; } }
 
 /* Pass 2 polish: the ring halo breathes, a faint highlight slowly orbits it, and meal cards rise in one after another. All off under reduced motion. */
 .ux-halo { animation: ux-breathe 6s ease-in-out infinite; }
@@ -1209,6 +1220,9 @@ body,
 }
 .tab-wash-progress {
   --wash: var(--color-accent-energy);
+}
+.tab-wash-training {
+  --wash: #34d399;
 }
 .tab-wash-together {
   --wash: var(--color-accent-ai);

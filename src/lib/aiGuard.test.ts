@@ -38,3 +38,13 @@ describe('Phase 6 AI guard', () => {
     expect(invoke).toHaveBeenCalledTimes(AI_DAILY_CAP)
   })
 })
+
+import { AiServiceOutdatedError, describeAiFailure } from '@/lib/cloudAi'
+describe('describeAiFailure', () => {
+  it('tells the real cause, never a vague "unavailable"', () => {
+    expect(describeAiFailure(new AiBlockedError('cap', "You've used today's 40 cloud AI estimates."))).toContain("today's 40")
+    expect(describeAiFailure(new AiServiceOutdatedError())).toMatch(/needs an update/)
+    expect(describeAiFailure(new Error('AI estimate service unreachable: Failed to fetch'))).toMatch(/connection/)
+    expect(describeAiFailure(new Error('boom'))).toMatch(/type the numbers in/)
+  })
+})

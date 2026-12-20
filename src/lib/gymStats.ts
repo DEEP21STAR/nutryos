@@ -199,3 +199,27 @@ export function patternSets(sessions: StrengthSession[], days = 28, now = new Da
   }
   return out
 }
+
+// ── Personal bests (Training tab) ───────────────────────────────────────────────────────────────
+export interface PersonalBest { name: string; best1RM: number; best1RMAt: string; heaviestKg: number; heaviestAt: string; sessions: number }
+
+/** Per exercise: the best estimated one-rep max and the heaviest set, each with the day it happened, strongest first. */
+export function personalBests(sessions: StrengthSession[]): PersonalBest[] {
+  const map = new Map<string, PersonalBest>()
+  for (const s of finished(sessions).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+    const seenHere = new Set<string>()
+    for (const e of s.exercises) {
+      if (e.sets.length === 0) continue
+      const key = normName(e.name).toLowerCase()
+      let pb = map.get(key)
+      if (!pb) { pb = { name: normName(e.name), best1RM: 0, best1RMAt: '', heaviestKg: 0, heaviestAt: '', sessions: 0 }; map.set(key, pb) }
+      if (!seenHere.has(key)) { pb.sessions++; seenHere.add(key) }
+      for (const set of e.sets) {
+        const est = epley1RM(set.weightKg, set.reps)
+        if (est > pb.best1RM) { pb.best1RM = Math.round(est * 10) / 10; pb.best1RMAt = s.startedAt }
+        if (set.weightKg > pb.heaviestKg) { pb.heaviestKg = set.weightKg; pb.heaviestAt = s.startedAt }
+      }
+    }
+  }
+  return [...map.values()].filter((p) => p.best1RM > 0).sort((a, b) => b.best1RM - a.best1RM)
+}

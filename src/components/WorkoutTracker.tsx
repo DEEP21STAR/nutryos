@@ -6,6 +6,7 @@ import { listWeightLogsSince } from '@/lib/weightRepo'
 import { hapticCelebrate, hapticTap } from '@/lib/haptics'
 import { fireStreakConfetti } from '@/lib/confetti'
 import { MilestoneShareCard } from '@/components/MilestoneShareCard'
+import { loadLocalWeights, validWeightKg } from '@/lib/weightLocal'
 
 const WORKOUT_COLOR = '#fb7185'
 
@@ -141,10 +142,25 @@ export function WorkoutTracker({
   )
 }
 
+/** The best weight we already know without asking again: the last one typed here, else the newest saved on this device. */
+const WORKOUT_WEIGHT_KEY = 'nutryos.workoutWeight.v1'
+function lastKnownWeight(userId: string): string {
+  try {
+    const typed = localStorage.getItem(WORKOUT_WEIGHT_KEY)
+    if (typed && validWeightKg(parseFloat(typed))) return typed
+    const mine = loadLocalWeights(userId)
+    if (mine.length > 0) return String(mine[mine.length - 1].weightKg)
+  } catch { /* storage blocked: leave it blank */ }
+  return ''
+}
+export function rememberWorkoutWeight(kg: string): void {
+  try { if (validWeightKg(parseFloat(kg))) localStorage.setItem(WORKOUT_WEIGHT_KEY, kg) } catch { /* ignore */ }
+}
+
 function WorkoutForm({ userId, onClose, onLogged }: { userId: string; onClose: () => void; onLogged: () => void }) {
   const [typeId, setTypeId] = useState(WORKOUT_TYPES[0].id)
   const [duration, setDuration] = useState('30')
-  const [weight, setWeight] = useState('')
+  const [weight, setWeight] = useState(() => lastKnownWeight(userId))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -155,7 +171,7 @@ function WorkoutForm({ userId, onClose, onLogged }: { userId: string; onClose: (
     const since = new Date(0)
     listWeightLogsSince(userId, since.toISOString())
       .then((logs) => {
-        if (logs.length > 0) setWeight(String(logs[logs.length - 1].weightKg))
+        if (logs.length > 0) setWeight((cur) => cur || String(logs[logs.length - 1].weightKg))
       })
       .catch(() => {
         // Weight table missing/empty -- leave the field blank, user types it in.
@@ -175,6 +191,7 @@ function WorkoutForm({ userId, onClose, onLogged }: { userId: string; onClose: (
     setSaving(true)
     setError(null)
     try {
+      rememberWorkoutWeight(weight)
       await insertWorkout(userId, typeId, durationNum, estimatedBurn)
       hapticCelebrate()
       fireStreakConfetti()

@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react'
  * GPU backdrop for the splash (2026-12-19, Deep: "cinematic intro ... needs to look spectacular").
  *
  * Raw WebGL1, one full-screen fragment shader, no dependency: aurora ribbons in NUTRYOS emerald and
- * violet, emerald shockwave rings that fire with the greeting, slow-drifting star dust, a soft core
- * glow, vignette and film grain. It sits BEHIND the existing GSAP timeline (first child of the
+ * violet, layered aurora curtains over a mountain skyline, two parallax star layers, light shafts, a shooting star,
+ * a lens bloom and streak at the logo mark, a slow camera push-in, vignette and film grain. It sits BEHIND the existing GSAP timeline (first child of the
  * splash root), so none of the splash's logic changes.
  *
  * Safety: it renders nothing (stays transparent) when reduced-motion is on, when WebGL is
@@ -28,7 +28,7 @@ precision mediump float;
 uniform vec2 uRes;
 uniform float uTime;
 uniform float uIn;
-uniform vec2 uC; // shockwave origin in canvas pixels (the logo ring's centre), y up
+uniform vec2 uC; // the logo mark's centre in canvas pixels, y up: where the lens streak and bloom sit
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -53,52 +53,81 @@ float fbm(vec2 p) {
   return v;
 }
 
-void main() {
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-  float t = uTime;
-  float r = length(uv);
-  float rc = length((gl_FragCoord.xy - uC) / min(uRes.x, uRes.y));
-  vec3 col = vec3(0.0);
+// Skyline heights: a far ridge and a nearer, lower one.
+float ridgeFar(float x) { return -0.34 + 0.09 * fbm(vec2(x * 2.2, 3.0)) + 0.04 * fbm(vec2(x * 0.7, 9.0)); }
+float ridgeNear(float x) { return -0.54 + 0.07 * fbm(vec2(x * 3.1 + 4.0, 5.0)) + 0.03 * fbm(vec2(x * 1.1, 2.0)); }
 
-  // Aurora ribbons: three warped bands drifting slowly, emerald blending to violet.
+// Aurora light at a point: curtains hanging above the skyline, three depths, emerald to cyan to violet.
+vec3 aurora(vec2 uv, float t, float hz) {
+  vec3 col = vec3(0.0);
   for (int k = 0; k < 3; k++) {
     float fk = float(k);
-    float y = uv.y + 0.55 * (fbm(vec2(uv.x * 1.3 + fk * 3.1, t * 0.06 + fk)) - 0.5) - (fk - 1.0) * 0.30;
-    float band = exp(-(y * 3.2) * (y * 3.2));
-    float flick = 0.6 + 0.4 * noise(vec2(uv.x * 6.0 + fk * 7.0, t * 0.35 + fk));
-    vec3 c = mix(vec3(0.0, 0.90, 0.63), vec3(0.55, 0.36, 0.96), clamp(fk * 0.5 + 0.25 * sin(t * 0.2 + fk), 0.0, 1.0));
-    col += c * band * flick * 0.22;
+    float wob = 0.16 * fbm(vec2(uv.y * 1.4 + fk * 2.7, t * 0.07 + fk));
+    float x = uv.x + wob;
+    float rays = noise(vec2(x * (6.0 + fk * 3.5) + t * 0.04 * (1.0 + fk), fk * 5.3));
+    rays = 0.35 + 0.65 * smoothstep(0.25, 0.85, rays);
+    float base = hz + 0.16 + fk * 0.14;
+    float up = uv.y - base;
+    float body = smoothstep(-0.07, 0.03, up) * exp(-max(up, 0.0) * (2.1 - fk * 0.4));
+    float flick = 0.75 + 0.25 * sin(t * (0.6 + fk * 0.2) + x * 5.0 + fk * 2.0);
+    float hgt = clamp(up / 0.9, 0.0, 1.0);
+    vec3 c = mix(vec3(0.0, 0.92, 0.62), vec3(0.10, 0.80, 1.00), smoothstep(0.0, 0.55, hgt));
+    c = mix(c, vec3(0.58, 0.36, 0.98), smoothstep(0.35, 1.0, hgt));
+    col += c * body * rays * flick * (0.34 - fk * 0.05);
   }
+  return col;
+}
 
-  // Shockwave rings, the first one landing with the greeting's entrance.
-  float tp = t - 0.30;
-  float pulse = 0.0;
-  for (int j = 0; j < 3; j++) {
-    float tt = tp - float(j) * 0.95;
-    if (tt > 0.0) {
-      float rad = tt * 0.58;
-      float wid = 0.008 + 0.028 * tt;
-      float d = (rc - rad) / wid;
-      pulse += exp(-d * d) * exp(-tt * 1.3);
-    }
+void main() {
+  float m = min(uRes.x, uRes.y);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / m;
+  float t = uTime;
+  // Slow camera push-in, the way a film dolly reveals a landscape.
+  uv *= 1.0 - 0.08 * smoothstep(0.0, 7.0, t);
+  vec2 c0 = (uC - 0.5 * uRes) / m;
+  float hf = ridgeFar(uv.x);
+  float hn = ridgeNear(uv.x);
+  vec3 col = vec3(0.0);
+
+  // Sky: aurora, light shafts, two star layers, a shooting star.
+  col += aurora(uv, t, -0.40);
+  float shaft = pow(max(0.0, sin((uv.x * 2.6 + uv.y * 0.9) * 5.0 + t * 0.15)), 14.0) * smoothstep(-0.2, 0.9, uv.y);
+  col += vec3(0.30, 1.00, 0.80) * shaft * 0.05;
+  for (int s = 0; s < 2; s++) {
+    float fs = float(s);
+    vec2 g = uv * (24.0 + fs * 22.0) + vec2(fs * 9.0, t * (0.05 + fs * 0.04));
+    vec2 id = floor(g);
+    vec2 fr = fract(g) - 0.5;
+    float h = hash(id + fs * 13.0);
+    vec2 jit = 0.3 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5);
+    float star = step(0.92 - fs * 0.02, h) * smoothstep(0.13 - fs * 0.04, 0.0, length(fr - jit)) * (0.55 + 0.45 * sin(t * (1.6 + fs) + h * 40.0));
+    col += mix(vec3(0.70, 0.95, 1.00), vec3(1.0, 0.95, 0.85), h) * star * (0.9 - fs * 0.3);
   }
-  col += vec3(0.0, 0.90, 0.63) * pulse * 0.85;
+  float ts = clamp((t - 1.6) / 1.1, 0.0, 1.0);
+  vec2 q = uv - vec2(-0.55 + 1.25 * ts, 0.62 - 0.52 * ts);
+  float along = dot(q, vec2(-0.92, 0.38));
+  float across = abs(dot(q, vec2(0.38, 0.92)));
+  col += vec3(0.85, 1.0, 0.95) * exp(-across * 170.0) * step(0.0, along) * exp(-along * 8.0) * smoothstep(0.0, 0.03, along) * sin(ts * 3.14159) * 0.9;
+  // Haze where sky meets land.
+  col += vec3(0.0, 0.50, 0.42) * exp(-abs(uv.y - hf) * 8.0) * 0.12;
 
-  // Star dust: a sparse grid of twinkling points drifting upward.
-  vec2 g = uv * 26.0 + vec2(0.0, t * 0.15);
-  vec2 id = floor(g);
-  vec2 fr = fract(g) - 0.5;
-  float h = hash(id);
-  vec2 jit = 0.3 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5);
-  float star = step(0.93, h) * smoothstep(0.12, 0.0, length(fr - jit)) * (0.5 + 0.5 * sin(t * 2.0 + h * 40.0));
-  col += vec3(0.70, 0.95, 1.00) * star * 0.8;
+  // Land: a far ridge (cold blue-black, lit along its edge by the aurora) and a nearer, darker one.
+  float farMask = smoothstep(hf + 0.004, hf - 0.004, uv.y);
+  col = mix(col, vec3(0.006, 0.020, 0.030) + aurora(vec2(uv.x, hf + 0.2), t, -0.40) * 0.10, farMask);
+  col += vec3(0.0, 0.75, 0.55) * exp(-abs(uv.y - hf) * 80.0) * 0.22 * step(uv.y, hf + 0.012);
+  float nearMask = smoothstep(hn + 0.004, hn - 0.004, uv.y);
+  col = mix(col, vec3(0.002, 0.007, 0.010), nearMask);
+  col += vec3(0.0, 0.55, 0.45) * exp(-abs(uv.y - hn) * 90.0) * 0.12 * step(uv.y, hn + 0.012);
 
-  // Core glow behind the ring mark.
-  col += vec3(0.0, 0.90, 0.63) * exp(-rc * rc * 9.0) * 0.10;
+  // The lens: a soft bloom at the mark and a thin anamorphic streak across it, strongest as the greeting lands.
+  float lens = smoothstep(0.3, 1.1, t) * (0.55 + 0.45 * exp(-max(t - 3.5, 0.0) * 0.5));
+  float rc = length(uv - c0);
+  col += vec3(0.05, 0.95, 0.70) * exp(-rc * rc * 16.0) * 0.20 * lens;
+  col += vec3(0.55, 1.0, 0.90) * exp(-abs(uv.y - c0.y) * 55.0) * exp(-abs(uv.x - c0.x) * 2.0) * 0.20 * lens;
 
   // Vignette and film grain.
-  col *= smoothstep(1.35, 0.25, r);
-  col += (hash(gl_FragCoord.xy + t) - 0.5) * 0.012;
+  col *= smoothstep(1.45, 0.30, length(uv));
+  col += (hash(gl_FragCoord.xy + t) - 0.5) * 0.014;
   col = max(col, vec3(0.0)) * uIn;
 
   float a = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);

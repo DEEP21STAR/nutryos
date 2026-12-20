@@ -74,6 +74,33 @@ export class AiBlockedError extends Error {
   }
 }
 
+
+/** Thrown when the deployed cloud function is older than the app and does not know this request type. */
+export class AiServiceOutdatedError extends Error {
+  constructor() { super('The cloud AI helper needs an update, so this estimate is not available yet.') }
+}
+
+/** Reads the function's own error text from a failed call, if there is one (supabase-js hides it behind a generic message). */
+async function functionErrorText(error: unknown): Promise<string> {
+  try {
+    const ctx = (error as { context?: Response }).context
+    if (ctx && typeof ctx.json === 'function') {
+      const body = (await ctx.clone().json()) as { error?: unknown }
+      if (typeof body?.error === 'string') return body.error
+    }
+  } catch { /* no readable body */ }
+  return ''
+}
+
+/** The sentence to show for any cloud AI failure: the real cause, in plain words, never a vague "unavailable". */
+export function describeAiFailure(e: unknown): string {
+  if (e instanceof AiBlockedError) return e.message
+  if (e instanceof AiServiceOutdatedError) return `${e.message} Please type the numbers in.`
+  const m = e instanceof Error ? e.message : ''
+  if (/unreachable|Failed to fetch|NetworkError|network/i.test(m)) return "Couldn't reach the AI service. Check your connection, or type the numbers in."
+  return "The AI couldn't make an estimate right now. Please type the numbers in."
+}
+
 /** The only fields the app may send to the edge function: food text, a photo, and portion words. Nothing about the person. */
 const ALLOWED_BODY_KEYS = new Set(['imageBase64', 'mimeType', 'split', 'note', 'conversation', 'estimate', 'label', 'fix'])
 
@@ -120,8 +147,15 @@ export async function estimateMacrosViaCloud(items: Array<{ name: string; grams:
   const { data, error } = await invokeIdentifyFood<{ items?: RawEstimate[]; error?: string }>({
     estimate: items.map((i) => ({ name: i.name, grams: i.grams })),
   })
-  if (error) throw new Error(`AI estimate service unreachable: ${error.message}`)
-  if (data?.error) throw new Error(`AI estimate service error: ${data.error}`)
+  if (error) {
+    const body = await functionErrorText(error)
+    if (/imageBase64 and mimeType are required/i.test(body)) throw new AiServiceOutdatedError()
+    throw new Error(`AI estimate service unreachable: ${error.message}`)
+  }
+  if (data?.error) {
+    if (/imageBase64 and mimeType are required/i.test(data.error)) throw new AiServiceOutdatedError()
+    throw new Error(`AI estimate service error: ${data.error}`)
+  }
   const raw = data?.items ?? []
   return items.map((it, i) => {
     const r = raw[i]

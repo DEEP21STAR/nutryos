@@ -196,6 +196,11 @@ export function loadSessions(userId: string): StrengthSession[] {
 
 /** Tells other parts of the page (the Today workout strip) that sessions, routines or the weekly plan changed. */
 export const GYM_CHANGE_EVENT = 'nutryos-gym-change'
+/** Asks the strength log to start (or resume) today's workout. The Today card sends it; the log opens the session. */
+export const START_WORKOUT_EVENT = 'nutryos-start-workout'
+export function requestStartWorkout(): void {
+  try { window.dispatchEvent(new Event(START_WORKOUT_EVENT)) } catch { /* no window (tests) */ }
+}
 export function notifyGymChange(): void {
   try { window.dispatchEvent(new Event(GYM_CHANGE_EVENT)) } catch { /* no window (tests): nothing is listening */ }
 }

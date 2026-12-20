@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { installFakeMic } from './support/fakeMic'
 import { test, expect, openToday } from './fixtures'
 
 test('my gym: goal ring, starter split, strongest lifts after a session', async ({ app: page }) => {
@@ -69,22 +71,27 @@ test('Today workout strip: appears when today has a planned routine, says done a
   await openToday(page)
   const hub = page.getByTestId('gym-hub')
   const strip = page.getByTestId('today-workout-strip')
-  await expect(strip).toHaveCount(0) // no plan: it never nags
+  await expect(strip).toContainText('No workout planned today') // always there: the workout glass
+  await expect(page.getByTestId('workout-glass')).toBeVisible()
   await hub.getByRole('button', { name: '+ Push' }).click()
   const todayIdx = await page.evaluate(() => (new Date().getDay() + 6) % 7)
   await hub.getByTestId(`plan-day-${todayIdx}`).click()
-  await expect(strip).toContainText("Today's workout")
-  await expect(strip).toContainText('Push')
-  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  await expect(strip).toContainText('Today: Push')
+  await strip.getByRole('button', { name: 'Start Push' }).click() // one tap starts the planned routine
+  await expect(page.getByRole('dialog', { name: 'Strength session' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Strength session' }).getByText('Up next:')).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Resume session' }).click()
   await page.getByLabel('Exercise').fill('Bench Press')
   await page.getByLabel('Weight (kg)').fill('60')
   await page.getByLabel('Reps', { exact: true }).fill('8')
   await page.getByRole('button', { name: 'Add set' }).click()
   await page.getByRole('button', { name: 'Finish' }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(strip).toContainText('Workout done today')
+  await expect(strip).toContainText('Done today')
+  await expect(page.getByTestId('workout-glass')).toHaveAttribute('data-fill', /^(?!0$)\d+$/) // the glass filled with the finished session
   await hub.getByTestId(`plan-day-${todayIdx}`).click() // Push -> rest
-  await expect(strip).toHaveCount(0)
+  await expect(strip).toContainText('Done today')
 })
 
 test('cloud backup: says so plainly when the gym table has not been created, and keeps working', async ({ app: page }) => {
@@ -121,10 +128,12 @@ test('cloud backup: a session logged on another device appears here, and a save 
   expect(last.sessions.map((s) => s.id)).toContain('sfromphone')
 })
 
-test('training dashboard: empty until a session is done, then shows totals, balance and strongest lifts', async ({ app: page }) => {
+test('Training tab: empty until a session is done, then shows totals, balance, strongest lifts, personal bests and weight', async ({ app: page }) => {
   await openToday(page)
-  await page.getByRole('button', { name: /Progress/ }).click()
+  await page.getByRole('button', { name: /Training/ }).click()
   await expect(page.getByTestId('td-empty')).toBeVisible()
+  await expect(page.getByTestId('pb-empty')).toBeVisible()
+  await expect(page.getByTestId('training-weight')).toBeVisible()
   await page.getByRole('button', { name: /Today/ }).first().click()
   await page.getByRole('button', { name: '+ Start a strength session' }).click()
   const sheet = page.getByRole('dialog', { name: 'Strength session' })
@@ -135,11 +144,13 @@ test('training dashboard: empty until a session is done, then shows totals, bala
   await expect(sheet.getByText('Set 1: 60 kg × 8')).toBeVisible()
   await page.getByRole('button', { name: 'Finish' }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByRole('button', { name: /Progress/ }).click()
+  await page.getByRole('button', { name: /Training/ }).click()
   const td = page.getByTestId('training-dashboard')
   await expect(td.getByTestId('td-totals')).toContainText('Sessions')
   await expect(td.getByTestId('td-balance')).toContainText('Chest')
   await expect(td.getByTestId('td-lifts')).toContainText(/bench press/i)
+  await expect(page.getByTestId('personal-bests')).toContainText(/bench press/i)
+  await expect(page.getByTestId('personal-bests')).toContainText('est. 1 rep max')
 })
 
 test('lift figure follows the male/female choice and remembers it', async ({ app: page }) => {
@@ -189,4 +200,21 @@ test("Mimi's coaching notes show for a known lift, and the women's note follows 
   await hub.getByRole('button', { name: /back squat/i }).first().click() // close
   await hub.getByRole('button', { name: /zercher squat/i }).first().click()
   await expect(hub.getByTestId('mimi-notes')).toHaveCount(0)
+})
+
+test('say your set: records, turns the voice into text on this device, and says plainly what it could not log', async ({ app: page }) => {
+  test.setTimeout(180_000)
+  // A food sentence is played into the fake microphone: it must be transcribed, and refused because it has no exercise/weight/reps.
+  const clip = readFileSync('e2e/fixtures/voice/s01.wav').toString('base64')
+  await page.addInitScript((b) => { (window as unknown as { __fakeMicClip: string }).__fakeMicClip = b }, clip)
+  await installFakeMic(page)
+  await openToday(page)
+  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  await page.getByRole('button', { name: 'Say your set' }).click()
+  const stop = page.getByRole('button', { name: 'Stop and log the set' })
+  await expect(stop).toBeVisible()
+  await page.waitForTimeout(6000)
+  await stop.click()
+  await expect(page.getByTestId('set-voice-result')).toContainText(/Heard/, { timeout: 150_000 })
+  await expect(page.getByTestId('set-voice-undo')).toHaveCount(0) // nothing was added
 })

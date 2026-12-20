@@ -76,3 +76,11 @@ export function TogetherTabIcon({ active }: { active: boolean }) {
     </IconShell>
   )
 }
+
+export function TrainingTabIcon({ active }: { active: boolean }) {
+  return (
+    <IconShell active={active} color="#34d399" glow="rgb(52 211 153 / 0.55)">
+      <path d="M4.5 9v6M7.5 7v10M16.5 7v10M19.5 9v6M7.5 12h9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+    </IconShell>
+  )
+}
