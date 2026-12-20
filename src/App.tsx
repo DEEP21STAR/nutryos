@@ -234,8 +234,10 @@ export default function App() {
   useEffect(() => {
     if (!goals) return
     const params = new URLSearchParams(window.location.search)
-    if (params.get('action') === 'log-meal') {
-      setStage('camera')
+    const action = params.get('action')
+    if (action === 'log-meal' || action === 'log-voice') {
+      if (action === 'log-meal') setStage('camera')
+      else { setTypeFirst(false); setVoiceSeed(''); setStage('voice') } // the "Say a meal" home-screen shortcut
       params.delete('action')
       const next = `${window.location.pathname}${params.toString() ? `?${params}` : ''}`
       window.history.replaceState({}, '', next)

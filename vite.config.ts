@@ -64,6 +64,13 @@ export default defineConfig({
             url: '/nutryos/?action=log-meal',
             icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
           },
+          {
+            name: 'Say a meal',
+            short_name: 'Say meal',
+            description: 'Jump straight to the microphone and say what you ate',
+            url: '/nutryos/?action=log-voice',
+            icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
         ],
       },
       workbox: {

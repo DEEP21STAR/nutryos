@@ -299,3 +299,10 @@ test('personal best moment: beating an earlier record celebrates, a first-ever l
   await page.getByRole('button', { name: 'Add set' }).click()
   await expect(page.getByTestId('pr-banner')).toContainText(/New personal best: bench press/i)
 })
+
+test('"Say a meal" shortcut: the home-screen link opens straight into the microphone', async ({ app: page }) => {
+  await page.goto('./?action=log-voice')
+  await page.getByRole('button', { name: 'Skip' }).click().catch(() => {})
+  await expect(page.getByText('Listening…')).toBeVisible({ timeout: 20_000 })
+  expect(page.url()).not.toContain('action=') // the link is used once, so a reload does not reopen it
+})
