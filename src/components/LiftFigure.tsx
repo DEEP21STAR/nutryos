@@ -36,7 +36,7 @@ const spine = (p: Pose) => `M${j(p.neck)} L${j(p.hip)}`
 const leg = (p: Pose) => `M${j(p.hip)} L${j(p.knee)} L${j(p.ankle)}`
 const arm = (p: Pose) => `M${j(p.neck)} L${j(p.elbow)} L${j(p.wrist)}`
 
-function useFigureSex(): FigureSex | null {
+export function useFigureSex(): FigureSex | null {
   const [sex, setSex] = useState(loadFigureSex)
   useEffect(() => {
     const on = () => setSex(loadFigureSex())

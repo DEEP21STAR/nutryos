@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
 import { FigureSexPick, LiftFigure } from '@/components/LiftFigure'
@@ -7,6 +7,7 @@ import { cycleDay, howToUrl, liftSeries, loadWeekGoal, loadWeekPlan, nextRoutine
 import { gymSyncStatus, GYM_SYNC_STATUS_EVENT, type GymSyncStatus } from '@/lib/gymSync'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
 
+const MimiNotes = lazy(() => import('@/components/MimiNotes')) // the exercise data is large, so it loads only when a lift is opened
 const GYM = '#34d399'
 
 /**
@@ -98,7 +99,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
                     <a href={howToUrl(r.name)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${r.name} (opens in a new tab)`} className="inline-flex min-h-11 items-center px-1 text-text-secondary underline">How to</a>
                   </span>
                 </div>
-                {openLift === r.name && <><LiftFigure name={r.name} calm={calm} /><FigureSexPick /><LiftChart points={liftSeries(sessions, r.name)} calm={calm} /></>}
+                {openLift === r.name && <><LiftFigure name={r.name} calm={calm} /><FigureSexPick /><Suspense fallback={null}><MimiNotes name={r.name} /></Suspense><LiftChart points={liftSeries(sessions, r.name)} calm={calm} /></>}
               </li>
             ))}
           </ul>

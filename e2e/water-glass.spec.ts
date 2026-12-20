@@ -34,7 +34,7 @@ test('the wave and bubbles run normally and stop with reduced motion', async ({ 
   await mockBackend(ctx); await blockRealtime(page)
   await page.addInitScript(() => { try { localStorage.setItem('nutryos:tour-seen:v1', '1'); localStorage.setItem('nutrios.introSeen.v1', '1'); localStorage.setItem('nutrios.water.v1', JSON.stringify({ date: new Date().toISOString().slice(0, 10), ml: 500 })) } catch { /* ignore */ } })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Skip' }).click().catch(() => {})
+  await page.getByRole('button', { name: 'Skip' }).click({ timeout: 4000 }).catch(() => {}) // the splash can already be gone under reduced motion
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()
   await page.waitForTimeout(800)
   expect(await page.locator('.wg-wave-front').evaluate((e) => getComputedStyle(e).animationName)).toBe('none')

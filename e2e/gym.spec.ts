@@ -163,3 +163,30 @@ test('lift figure follows the male/female choice and remembers it', async ({ app
   await expect(hub.locator('svg[aria-label*="animated"] path').first()).toHaveAttribute('stroke', '#ff5ea8')
   await expect(hub.getByTestId('figure-sex').getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test("Mimi's coaching notes show for a known lift, and the women's note follows the Female choice", async ({ app: page }) => {
+  await page.addInitScript(() => {
+    const d = new Date(Date.now() - 86400e3)
+    localStorage.setItem('nutryos_strength_v1_00000000-0000-4000-8000-000000000001', JSON.stringify([{
+      id: 'smimi', startedAt: d.toISOString(), endedAt: new Date(d.getTime() + 3600e3).toISOString(),
+      exercises: [{ name: 'Back squat', sets: [{ weightKg: 100, reps: 5, at: d.toISOString() }] }, { name: 'Zercher squat', sets: [{ weightKg: 80, reps: 5, at: d.toISOString() }] }],
+    }]))
+  })
+  await openToday(page)
+  const hub = page.getByTestId('gym-hub')
+  await hub.getByRole('button', { name: /back squat/i }).first().click()
+  const notes = hub.getByTestId('mimi-notes')
+  await expect(notes).toBeVisible()
+  await notes.getByText("Mimi's coaching notes").click()
+  await expect(notes).toContainText('Common mistake')
+  await expect(notes.getByTestId('mimi-sets-reps')).toBeVisible()
+  await expect(notes.getByTestId('mimi-women-note')).toHaveCount(0) // no choice made yet
+  await hub.getByTestId('figure-sex').getByRole('button', { name: 'Female' }).click()
+  await expect(notes.getByTestId('mimi-women-note')).toBeVisible()
+  await hub.getByTestId('figure-sex').getByRole('button', { name: 'Male', exact: true }).click()
+  await expect(notes.getByTestId('mimi-women-note')).toHaveCount(0)
+  // a lift Mimi has no notes for shows none (no wrong coaching)
+  await hub.getByRole('button', { name: /back squat/i }).first().click() // close
+  await hub.getByRole('button', { name: /zercher squat/i }).first().click()
+  await expect(hub.getByTestId('mimi-notes')).toHaveCount(0)
+})
