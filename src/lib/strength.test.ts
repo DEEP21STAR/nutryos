@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach } from 'vitest'
 import {
   addSet, bestByExercise, canonicalName, detectPRs, epley1RM, finishSession, lastTimeSets, loadSessions, newSession,
-  removeSet, saveSessions, sessionVolume, suggestExercises, validSet, upNext, routineFromSession, upsertRoutine, loadRoutines, saveRoutines, MAX_ROUTINES, type StrengthSession,
+  removeSet, updateSet, saveSessions, sessionVolume, suggestExercises, validSet, upNext, routineFromSession, upsertRoutine, loadRoutines, saveRoutines, MAX_ROUTINES, type StrengthSession,
 } from './strength'
 
 const at = (iso: string) => new Date(iso)
@@ -140,5 +140,20 @@ describe('routines', () => {
     expect(loadRoutines('u2')).toEqual([])
     localStorage.setItem('nutryos_strength_routines_v1_u3', '[{"id":1}]')
     expect(loadRoutines('u3')).toEqual([])
+  })
+})
+
+
+describe('updateSet', () => {
+  const base = (): StrengthSession => ({ id: 's', startedAt: '2026-12-20T09:00:00Z', exercises: [{ name: 'Bench press', sets: [{ weightKg: 60, reps: 8, at: 'a' }, { weightKg: 70, reps: 5, at: 'b' }] }] } as StrengthSession)
+  it('changes one set and keeps the others and the time', () => {
+    const out = updateSet(base(), 'bench press', 0, 62.5, 10)
+    expect(out.exercises[0].sets[0]).toEqual({ weightKg: 62.5, reps: 10, at: 'a' })
+    expect(out.exercises[0].sets[1]).toEqual({ weightKg: 70, reps: 5, at: 'b' })
+  })
+  it('refuses numbers that are not a real set', () => {
+    const s = base()
+    expect(updateSet(s, 'Bench press', 0, 60, 0)).toBe(s)
+    expect(updateSet(s, 'Bench press', 0, 5000, 5)).toBe(s)
   })
 })

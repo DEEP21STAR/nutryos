@@ -316,6 +316,15 @@ export function removeSet(session: StrengthSession, exercise: string, index: num
   return { ...session, exercises }
 }
 
+/** Changes the weight and reps of one logged set (keeps when it was logged). Returns the session unchanged if the numbers are not valid. */
+export function updateSet(session: StrengthSession, exercise: string, index: number, weightKg: number, reps: number): StrengthSession {
+  if (!validSet(weightKg, reps)) return session
+  const exercises = session.exercises.map((e) =>
+    sameName(e.name, exercise) ? { ...e, sets: e.sets.map((s, i) => (i === index ? { ...s, weightKg, reps } : s)) } : e,
+  )
+  return { ...session, exercises }
+}
+
 export function finishSession(session: StrengthSession, now = new Date()): StrengthSession {
   return { ...session, endedAt: now.toISOString() }
 }

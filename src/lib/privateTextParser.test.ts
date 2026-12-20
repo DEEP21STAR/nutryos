@@ -137,3 +137,15 @@ describe('short "&" brands are never silently dropped', () => {
     expect(parsePrivateText('a mince & cheese pie', foodsAmp)[0].name).toBe('mince and cheese pie')
   })
 })
+
+describe("Deep's lamb cutlets with potato mash", () => {
+  it('finds cutlets (60 g each) and mashed potato in the quick table, with the count applied', () => {
+    const r = parsePrivateText('Three lamb cutlets with potato mash', foods)
+    const lamb = r.find((x) => x.matchedId === 'lamb-cutlet')
+    const mash = r.find((x) => x.matchedId === 'mashed-potato')
+    expect(lamb?.qty).toBe(3)
+    expect(lamb?.estimatedGrams).toBe(180)
+    expect(lamb?.partialOf).toBeUndefined() // a full match now, so no "closest food found" warning
+    expect(mash?.estimatedGrams).toBe(200)
+  })
+})

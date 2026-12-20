@@ -159,3 +159,39 @@ describe('spoken words are remembered on a partial match', () => {
     expect(full.said).toBeUndefined()
   })
 })
+
+describe('the complete databases tier', () => {
+  const none: ResolveDeps = { myFoods: () => null, curated: async () => null, off: async () => null, aiEstimate: async () => [], cloudAiOptIn: () => false }
+  const mashed = { name: 'Potatoes, mashed, home-prepared, whole milk and butter added', per100g: { kcal: 113, proteinG: 2, fatG: 4.2, carbsG: 17, fiberG: 1.5, sugarG: 1.4 }, db: 'USDA SR Legacy' as const, id: '170437', url: 'u', coverage: 1, score: 1 }
+  it('finds a food the quick table has nothing for, named as said, with the database entry shown', async () => {
+    const items = await resolveIdentifiedItems([{ name: 'potato mash', estimatedGrams: 200 }], { ...none, index: async () => mashed })
+    expect(items[0].source).toBe('curated')
+    expect(items[0].name).toBe('Potato mash')
+    expect(items[0].calories).toBe(226)
+    expect(items[0].sourceRef).toContain('USDA SR Legacy 170437')
+    expect(items[0].sourceRef).toContain('Potatoes, mashed')
+  })
+  it('beats a partial stand-in from the quick table', async () => {
+    const partial = { item: { id: 'potato-boiled', name: 'Potato, boiled', per100g: { kcal: 70, proteinG: 2, fatG: 0.1, carbsG: 16 }, serving: { grams: 150, label: '1' }, confidence: 'high', source: { db: 'AFCD', id: 'F1' } }, score: 0.6, queryCoverage: 0.5 } as never
+    const items = await resolveIdentifiedItems([{ name: 'potato', said: 'potato mash', estimatedGrams: 200 }], { ...none, curated: async () => partial, index: async () => mashed })
+    expect(items[0].name).toBe('Potato mash')
+    expect(items[0].calories).toBe(226)
+  })
+  it('keeps the stand-in when the databases are unavailable', async () => {
+    const partial = { item: { id: 'potato-boiled', name: 'Potato, boiled', per100g: { kcal: 70, proteinG: 2, fatG: 0.1, carbsG: 16 }, serving: { grams: 150, label: '1' }, confidence: 'high', source: { db: 'AFCD', id: 'F1' } }, score: 0.6, queryCoverage: 0.5 } as never
+    const items = await resolveIdentifiedItems([{ name: 'potato', said: 'potato mash', estimatedGrams: 200 }], { ...none, curated: async () => partial, index: async () => { throw new Error('offline') } })
+    expect(items[0].name).toBe('Potato, boiled')
+    expect(items[0].said).toBe('potato mash')
+  })
+})
+
+describe('when the databases tier is NOT used', () => {
+  const none: ResolveDeps = { myFoods: () => null, curated: async () => null, off: async () => null, aiEstimate: async () => [], cloudAiOptIn: () => false }
+  it('keeps a decent hand-picked half-match (most words explained) and never asks the databases', async () => {
+    const decent = { item: { id: 'chicken-breast-grilled', name: 'Chicken breast, grilled', per100g: { kcal: 165, proteinG: 31, fatG: 3.6, carbsG: 0 }, serving: { grams: 120, label: '1 breast' }, confidence: 'high', source: { db: 'AFCD', id: 'F9' } }, score: 0.8, queryCoverage: 0.67 } as never
+    const index = vi.fn(async () => null)
+    const items = await resolveIdentifiedItems([{ name: 'grilled chicken breast sliced', estimatedGrams: 150 }], { ...none, curated: async () => decent, index })
+    expect(items[0].name).toBe('Chicken breast, grilled')
+    expect(index).not.toHaveBeenCalled()
+  })
+})

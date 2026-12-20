@@ -1,6 +1,6 @@
 {
  "generatedBy": "scripts/build-foods.mjs",
- "generatedAt": "2026-12-19T08:26:54.955Z",
+ "generatedAt": "2026-12-20T12:40:02.610Z",
  "note": "Every nutrition value below was read from the cited source at build time. Do not hand-edit; change scripts/foods-spec.mjs and rebuild.",
  "sources": {
   "AFCD": {
@@ -4469,6 +4469,71 @@
     "id": "F000835",
     "name": "Beef, steak, boneless, fillet or tenderloin, lean, grilled, no added fat",
     "url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd"
+   },
+   "confidence": "high"
+  },
+  {
+   "id": "lamb-cutlet",
+   "name": "Lamb cutlet, grilled",
+   "category": "meat",
+   "aliases": [
+    "lamb cutlet",
+    "lamb cutlets",
+    "frenched cutlet",
+    "frenched lamb cutlet",
+    "lamb rib chop"
+   ],
+   "per100g": {
+    "kcal": 200,
+    "proteinG": 30.5,
+    "fatG": 8.6,
+    "carbsG": 0,
+    "fiberG": 0,
+    "sugarG": 0
+   },
+   "serving": {
+    "grams": 60,
+    "label": "1 cutlet (with bone)",
+    "basis": "portion assumption (not from the nutrient source)"
+   },
+   "source": {
+    "db": "AFCD",
+    "id": "F004918",
+    "name": "Lamb, cutlet or frenched cutlet, with bone, lean, grilled, no added fat",
+    "url": "https://www.foodstandards.gov.au/science-data/food-nutrient-databases/afcd"
+   },
+   "confidence": "high"
+  },
+  {
+   "id": "mashed-potato",
+   "name": "Mashed potato",
+   "category": "veg",
+   "aliases": [
+    "mashed potato",
+    "mashed potatoes",
+    "potato mash",
+    "mash",
+    "mashed spud",
+    "creamy mash"
+   ],
+   "per100g": {
+    "kcal": 113,
+    "proteinG": 1.9,
+    "fatG": 4.2,
+    "carbsG": 16.8,
+    "fiberG": 1.5,
+    "sugarG": 1.4
+   },
+   "serving": {
+    "grams": 200,
+    "label": "1 serve, about a cup",
+    "basis": "portion assumption (not from the nutrient source)"
+   },
+   "source": {
+    "db": "USDA SR Legacy",
+    "id": "168555",
+    "name": "Potatoes, mashed, home-prepared, whole milk and butter added",
+    "url": "https://fdc.nal.usda.gov/food-details/168555/nutrients"
    },
    "confidence": "high"
   },

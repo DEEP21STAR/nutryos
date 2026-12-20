@@ -306,3 +306,48 @@ test('"Say a meal" shortcut: the home-screen link opens straight into the microp
   await expect(page.getByText('Listening…')).toBeVisible({ timeout: 20_000 })
   expect(page.url()).not.toContain('action=') // the link is used once, so a reload does not reopen it
 })
+
+test('sets: a wrong set can be edited, deleted with Undo, and repeated with Same again', async ({ app: page }) => {
+  await openToday(page)
+  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  await page.getByLabel('Exercise').fill('Incline bench press')
+  for (const [w, r] of [['60', '8'], ['70', '5']]) {
+    await page.getByLabel('Weight (kg)').fill(w)
+    await page.getByLabel('Reps', { exact: true }).fill(r)
+    await page.getByRole('button', { name: 'Add set' }).click()
+  }
+  await expect(page.getByText('Set 1: 60 kg × 8')).toBeVisible()
+  // edit set 1 (it was entered wrong)
+  await page.getByRole('button', { name: 'Edit set 1' }).click()
+  await page.getByLabel('Weight for set 1').fill('62.5')
+  await page.getByLabel('Reps for set 1').fill('10')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Set 1: 62.5 kg × 10')).toBeVisible()
+  await expect(page.getByTestId('set-voice-result')).toContainText('Changed set 1')
+  // an invalid edit cannot be saved
+  await page.getByRole('button', { name: 'Edit set 1' }).click()
+  await page.getByLabel('Reps for set 1').fill('0')
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  // delete set 2, then undo
+  await page.getByRole('button', { name: 'Delete set 2' }).click()
+  await expect(page.getByText('Set 2: 70 kg × 5')).toHaveCount(0)
+  await page.getByTestId('set-voice-undo').click()
+  await expect(page.getByText('Set 2: 70 kg × 5')).toBeVisible()
+  // same again repeats the last set
+  await page.getByTestId('same-again').click()
+  await expect(page.getByText('Set 3: 70 kg × 5')).toBeVisible()
+})
+
+test('exercise search: any lift can be found (Incline bench press and many more), not just a short list', async ({ app: page }) => {
+  await openToday(page)
+  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  await page.getByLabel('Exercise').fill('incline bench press')
+  const chips = page.getByRole('button', { name: /incline/i })
+  await expect.poll(async () => await chips.count(), { timeout: 15_000 }).toBeGreaterThan(2) // the library has loaded
+  await page.getByLabel('Exercise').fill('db curl')
+  await expect(page.getByRole('button', { name: /dumbbell/i }).first()).toBeVisible()
+  await page.getByLabel('Exercise').fill('Smith Machine Incline Bench Press')
+  await page.getByRole('button', { name: 'Smith Machine Incline Bench Press' }).first().click()
+  await expect(page.getByLabel('Exercise')).toHaveValue('Smith Machine Incline Bench Press')
+})

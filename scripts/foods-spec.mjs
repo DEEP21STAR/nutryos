@@ -164,6 +164,8 @@ export const FOODS = [
   { id: 'rump-steak', name: 'Rump steak, grilled', cat: 'meat', aliases: ['steak', 'rump steak', 'beef steak'], src: 'afcd:F000738', serve: [180, '1 steak'] },
   { id: 'scotch-fillet', name: 'Scotch fillet, grilled', cat: 'meat', aliases: ['scotch fillet', 'ribeye', 'rib eye'], src: 'afcd:F000846', serve: [180, '1 steak'] },
   { id: 'eye-fillet', name: 'Eye fillet, grilled', cat: 'meat', aliases: ['eye fillet', 'beef fillet', 'tenderloin'], src: 'afcd:F000835', serve: [150, '1 steak'] },
+  { id: 'lamb-cutlet', name: 'Lamb cutlet, grilled', cat: 'meat', aliases: ['lamb cutlet', 'lamb cutlets', 'frenched cutlet', 'frenched lamb cutlet', 'lamb rib chop'], src: 'afcd:F004918', serve: [60, '1 cutlet (with bone)'] },
+  { id: 'mashed-potato', name: 'Mashed potato', cat: 'veg', aliases: ['mashed potato', 'mashed potatoes', 'potato mash', 'mash', 'mashed spud', 'creamy mash'], src: 'usda:168555', serve: [200, '1 serve, about a cup'] },
   { id: 'lamb-chop', name: 'Lamb loin chop, grilled', cat: 'meat', aliases: ['lamb chop', 'lamb loin chop', 'lamb'], src: 'afcd:F005043', serve: [100, '1 chop (meat)'] },
   { id: 'lamb-chop-lean', name: 'Lamb loin chop, lean, grilled', cat: 'meat', aliases: ['lean lamb chop', 'lean lamb'], src: 'afcd:F005026', serve: [100, '1 chop (meat)'] },
   { id: 'pork-chop', name: 'Pork chop, lean, BBQ', cat: 'meat', aliases: ['pork chop', 'pork'], src: 'afcd:F006921', serve: [150, '1 chop'] },

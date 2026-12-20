@@ -1,8 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Dumbbell, Trash2 } from 'lucide-react'
+import { Dumbbell, Pencil, Trash2 } from 'lucide-react'
 import { loadWeekPlan, progressionHint, todaysRoutine } from '@/lib/gymStats'
 import { GymHub } from '@/components/GymHub'
 import { SetVoiceButton } from '@/components/SetVoiceButton'
+import { loadExerciseLibrary, searchExerciseLibrary, type LibraryExercise } from '@/lib/exerciseLibrary'
 import { ExercisePhotoButton } from '@/components/ExercisePhotoButton'
 import { countPatternFor } from '@/lib/repCounter'
 import { FigureSexPick, LiftFigure } from '@/components/LiftFigure'
@@ -18,7 +19,7 @@ import { insertWorkout, WorkoutTableMissingError } from '@/lib/workoutsRepo'
 import { listWeightLogsSince } from '@/lib/weightRepo'
 import { loadLocalWeights, mergeWeights, validWeightKg } from '@/lib/weightLocal'
 import {
-  addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet,
+  addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet, updateSet,
   saveSessions, sessionMinutes, sessionSetCount, sessionVolume, suggestExercises, validSet, upNext,
   loadRoutines, saveRoutines, routineFromSession, upsertRoutine, GYM_CHANGE_EVENT, START_WORKOUT_EVENT,
   type Routine, type StrengthSession,
@@ -212,7 +213,14 @@ function SessionSheet({
     () => (exercise.trim() ? lastTimeSets(sessions, exercise, session?.id) : null),
     [sessions, exercise, session?.id],
   )
-  const suggestions = useMemo(() => suggestExercises(exercise, sessions), [exercise, sessions])
+  // The big open exercise library loads the first time the exercise box is used; until then (or if it fails) the short list still works.
+  const [library, setLibrary] = useState<LibraryExercise[] | null>(null)
+  useEffect(() => { void loadExerciseLibrary().then(setLibrary).catch(() => setLibrary(null)) }, [])
+  const suggestions = useMemo(() => {
+    const own = suggestExercises(exercise, sessions, 8)
+    const more = searchExerciseLibrary(library, exercise, 14).filter((n) => !own.some((o) => o.toLowerCase() === n.toLowerCase()))
+    return [...own, ...more].slice(0, 14)
+  }, [exercise, sessions, library])
 
   const pickExercise = (name: string) => {
     setExercise(name)
@@ -473,16 +481,24 @@ function SessionSheet({
         )}
 
         {session.exercises.map((e) => (
-          <div key={e.name} className="rounded-xl border border-white/10 p-3">
+          <div key={e.name} className="rounded-xl border border-white/10 p-3" data-testid="logged-exercise">
             <button className="mb-1 text-left text-body font-semibold" onClick={() => pickExercise(e.name)}>{e.name}</button>
             {e.sets.map((s, i) => (
-              <div key={i} className="flex items-center justify-between text-caption text-text-secondary">
-                <span>Set {i + 1}: {kg(s.weightKg)} kg × {s.reps}</span>
-                <button aria-label={`Delete set ${i + 1} of ${e.name}`} onClick={() => update(removeSet(session, e.name, i))} className="p-1 text-text-tertiary">
-                  <Trash2 size={13} />
-                </button>
-              </div>
+              <SetRow
+                key={`${i}-${s.weightKg}-${s.reps}`}
+                index={i}
+                weightKg={s.weightKg}
+                reps={s.reps}
+                onSave={(w, r) => { update(updateSet(session, e.name, i, w, r)); setHeard({ text: `Changed set ${i + 1} of ${e.name} to ${kg(w)} kg × ${r}.`, undo: session }) }}
+                onDelete={() => { update(removeSet(session, e.name, i)); setHeard({ text: `Deleted set ${i + 1} of ${e.name} (${kg(s.weightKg)} kg × ${s.reps}).`, undo: session }) }}
+              />
             ))}
+            {e.sets.length > 0 && (
+              <button type="button" data-testid="same-again" onClick={() => { const last = e.sets[e.sets.length - 1]; update(addSet(session, e.name, last.weightKg, last.reps)); hapticTap(); if (autoRest) startRest(restLen) }}
+                className="mt-2 min-h-11 w-full rounded-xl border border-white/10 text-caption font-semibold text-text-secondary">
+                + Same again ({kg(e.sets[e.sets.length - 1].weightKg)} kg × {e.sets[e.sets.length - 1].reps})
+              </button>
+            )}
           </div>
         ))}
         {current === undefined && session.exercises.length === 0 && normName(exercise) === '' && (
@@ -509,6 +525,44 @@ function SessionSheet({
         </div>
 
         <button onClick={discard} className="self-center py-2 text-caption text-text-tertiary underline">Discard this session</button>
+      </div>
+    </div>
+  )
+}
+
+/** One logged set: tap Edit to change the weight or reps, or Delete to remove it (the banner at the top offers Undo). */
+function SetRow({ index, weightKg, reps, onSave, onDelete }: { index: number; weightKg: number; reps: number; onSave: (w: number, r: number) => void; onDelete: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [w, setW] = useState(kg(weightKg))
+  const [r, setR] = useState(String(reps))
+  const wn = parseFloat(w), rn = parseInt(r, 10)
+  const ok = validSet(wn, rn)
+  if (!editing) {
+    return (
+      <div className="flex items-center justify-between gap-2 text-body text-text-secondary" data-testid="set-row">
+        <span>Set {index + 1}: {kg(weightKg)} kg × {reps}</span>
+        <span className="flex shrink-0">
+          <button type="button" aria-label={`Edit set ${index + 1}`} onClick={() => { setW(kg(weightKg)); setR(String(reps)); setEditing(true) }} className="grid h-11 w-11 place-items-center rounded-lg text-text-secondary"><Pencil size={16} /></button>
+          <button type="button" aria-label={`Delete set ${index + 1}`} onClick={onDelete} className="grid h-11 w-11 place-items-center rounded-lg text-text-secondary"><Trash2 size={16} /></button>
+        </span>
+      </div>
+    )
+  }
+  return (
+    <div className="my-1 flex flex-col gap-2 rounded-xl p-2" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 7%, transparent)' }} data-testid="set-edit">
+      <p className="text-caption text-text-tertiary">Editing set {index + 1}</p>
+      <div className="flex gap-2">
+        <label className="flex-1 text-caption text-text-tertiary">Weight (kg)
+          <input type="number" inputMode="decimal" min={0} step="0.5" value={w} onChange={(e) => setW(e.target.value)} aria-label={`Weight for set ${index + 1}`} className="mt-1 w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body text-text-primary" />
+        </label>
+        <label className="flex-1 text-caption text-text-tertiary">Reps
+          <input type="number" inputMode="numeric" min={1} step="1" value={r} onChange={(e) => setR(e.target.value)} aria-label={`Reps for set ${index + 1}`} className="mt-1 w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body text-text-primary" />
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <button type="button" disabled={!ok} onClick={() => { onSave(wn, rn); setEditing(false) }} className="min-h-11 flex-1 rounded-xl px-3 text-body font-semibold disabled:opacity-40" style={{ background: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>Save</button>
+        <button type="button" onClick={() => setEditing(false)} className="min-h-11 flex-1 rounded-xl border border-white/10 px-3 text-body text-text-secondary">Cancel</button>
+        <button type="button" onClick={onDelete} aria-label={`Delete set ${index + 1}`} className="min-h-11 rounded-xl border border-white/10 px-3 text-body text-text-secondary"><Trash2 size={16} /></button>
       </div>
     </div>
   )

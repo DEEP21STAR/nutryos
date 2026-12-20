@@ -4,6 +4,7 @@ import { matchChainFood, type ChainMatch } from '@/lib/chainFoods'
 import { matchMyFood, type MyFood } from '@/lib/myFoods'
 import { estimateMacrosViaCloud, getCloudAiOptIn, type AiEstimate } from '@/lib/cloudAi'
 import type { FuzzyMatch } from '@/lib/fuzzyMatch'
+import { loadFoodIndex, searchFoods, type FoodIndexMatch } from '@/lib/foodIndex'
 import type { Per100g } from '@/lib/offMedian'
 import { uid } from '@/lib/utils'
 import type { FoodConfidence, FoodItem, FoodSource } from '@/lib/types'
@@ -14,6 +15,7 @@ import type { IdentifiedItem } from '@/lib/ollamaVision'
  * capture paths. Each step runs only when the previous one gave nothing usable:
  *   1. My Foods (the user's own saved foods, fuzzy match)
  *   2. Curated NZ/AU table (src/data/curatedFoods.json, sourced from AFCD/USDA/OFF at build time)
+ *   2b. The COMPLETE AFCD (about 1,600 foods) and USDA SR Legacy (about 7,800), searched when the curated table has no match or only a partial one
  *   3. Open Food Facts search (normalised query, category rules, median of plausible products)
  *   4. AI estimate via the edge function: ONLY when the user opted in to cloud AI
  *   5. otherwise the item comes back as source 'unresolved' with 0s, which the confirm screen shows
@@ -24,6 +26,8 @@ import type { IdentifiedItem } from '@/lib/ollamaVision'
 export interface ResolveDeps {
   myFoods: (query: string) => FuzzyMatch<MyFood> | null
   curated: (query: string) => Promise<FuzzyMatch<CuratedFood> | null>
+  /** The complete AFCD + USDA databases. Only a full-coverage match (every word explained) is used. */
+  index?: (query: string) => Promise<FoodIndexMatch | null>
   /** Branded chain foods computed from the chain's own published nutrition data (Subway NZ). */
   chain?: (query: string) => ChainMatch | null
   off: (query: string) => Promise<OffMacros | null>
@@ -34,6 +38,7 @@ export interface ResolveDeps {
 export const defaultResolveDeps: ResolveDeps = {
   myFoods: (q) => matchMyFood(q),
   curated: matchCuratedFood,
+  index: async (q) => { const m = searchFoods(await loadFoodIndex(), q, 1)[0]; return m && m.coverage === 1 ? m : null },
   chain: matchChainFood,
   off: (q) => lookupFoodMacros(q),
   aiEstimate: estimateMacrosViaCloud,
@@ -79,6 +84,16 @@ function buildItem(
 
 function unresolvedItem(name: string, grams: number): FoodItem {
   return { id: uid(), name, estimatedGrams: grams, calories: 0, proteinG: 0, fatG: 0, carbsG: 0, source: 'unresolved' }
+}
+
+const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+/** A food found in the complete databases. Named as the person said it, with the database entry shown so a wrong match is easy to spot. */
+function fromIndex(m: FoodIndexMatch, said: string, grams: number): FoodItem {
+  return buildItem(titleCase(said), grams, per100gToOff(m.per100g, m.name), {
+    source: 'curated',
+    confidence: 'medium',
+    sourceRef: `${m.db} ${m.id} · matched "${m.name}" to what you said: check it is right`,
+  })
 }
 
 const validGrams = (g: number) => Number.isFinite(g) && g > 0
@@ -137,11 +152,27 @@ export async function resolveLocally(item: IdentifiedItem, deps: ResolveDeps): P
           `${food.source.db} ${food.source.id}` +
           (partial ? ` · you said "${said}", closest food found is "${food.name}": check it is right` : ''),
       })
-      return partial ? { ...built, said } : built
+      if (!partial) return built
+      // The quick table only half-matched. A decent half-match (most words explained) is kept: those foods are hand-picked, with real
+      // serving sizes. Only when the match is weak (under 60% of the words), or the parser noticed that more was said than it matched,
+      // look in the complete databases for a food that explains every word.
+      const weak = !!item.said || cur.queryCoverage < 0.6
+      if (!weak) return { ...built, said }
+      try {
+        const full = await deps.index?.((item.said ?? query).trim())
+        if (full) return fromIndex(full, (item.said ?? query).trim(), validGrams(item.estimatedGrams) ? item.estimatedGrams : food.serving.grams)
+      } catch { /* databases unavailable: keep the stand-in below */ }
+      return { ...built, said }
     }
   } catch {
     /* table failed to load: carry on */
   }
+
+  // 2b. Nothing in the quick tables: the complete databases (AFCD, USDA SR Legacy).
+  try {
+    const full = await deps.index?.(query)
+    if (full) return fromIndex(full, query, validGrams(item.estimatedGrams) ? item.estimatedGrams : 100)
+  } catch { /* databases unavailable: carry on */ }
 
   // 3. Open Food Facts
   try {

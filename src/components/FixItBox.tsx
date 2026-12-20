@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 import type { FoodItem } from '@/lib/types'
 import { loadCuratedFoods } from '@/lib/curatedFoods'
+import { parsePrivateText } from '@/lib/privateTextParser'
+import { resolveIdentifiedItems } from '@/lib/resolveFoodItems'
 import { applyFixOps, cloudOpsToFixOps, planFix, type FixOp, type FixTargetOption } from '@/lib/fixIt'
 import { fixViaCloud } from '@/lib/photoAnalysis'
 import { getCloudAiOptIn, setCloudAiOptIn } from '@/lib/cloudAi'
@@ -93,6 +95,28 @@ export function FixItBox({
       setUnhandled(plan.unhandled)
       if (plan.ops.length === 0 && !plan.ask && plan.unhandled.length === 0 && plan.notes.length === 0) setMessage('Nothing to change.')
       if (plan.ops.length > 0 && plan.unhandled.length === 0 && !plan.ask) setText('')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /**
+   * "Use this as the meal": when the words are a fresh description of the food rather than a correction ("three lamb cutlets
+   * with potato mash"), read them as a new meal and replace what is listed, with undo.
+   */
+  async function reread(words: string) {
+    const said = words.trim()
+    if (!said || busy) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      const before = itemsRef.current
+      const parsed = parsePrivateText(said, await loadCuratedFoods())
+      if (parsed.length === 0) { setMessage("I couldn't find any foods in that. Try naming them, like \"two eggs and toast\"."); return }
+      const resolved = await resolveIdentifiedItems(parsed.map((p) => ({ name: p.name, estimatedGrams: p.estimatedGrams, said: p.partialOf })))
+      setUnhandled([])
+      setText('')
+      commit(before, resolved, resolved.map((r) => r.id), [`Replaced the meal with: ${said}`])
     } finally {
       setBusy(false)
     }
@@ -296,6 +320,15 @@ export function FixItBox({
                 className="min-h-11 self-start rounded-full px-4 text-caption font-semibold text-accent-ai ring-1 ring-accent-ai/50 transition active:scale-95 disabled:opacity-40"
               >
                 Ask the AI to apply this
+              </button>
+              <button
+                type="button"
+                onClick={() => void reread(unhandled.join(', '))}
+                disabled={busy}
+                data-testid="fixit-reread"
+                className="min-h-11 self-start rounded-full px-4 text-caption font-semibold text-accent-health ring-1 ring-accent-health/50 transition active:scale-95 disabled:opacity-50"
+              >
+                Use this as the meal instead
               </button>
             </div>
           )}

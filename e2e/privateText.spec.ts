@@ -146,3 +146,19 @@ test('"a bottle of L&P" reaches the confirm screen as its own item with a way to
   await expect(page.locator('input[value="l&p"]').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Estimate with AI' }).first()).toBeVisible()
 })
+
+test("Deep's meal: three lamb cutlets with potato mash resolves from the databases, and Fix it can re-read a fresh description", async ({ app: page }) => {
+  await typeAndSend(page, 'lamb loin chop and potato') // two items, like the real meal
+  // typed as a Fix it (not a correction): the phone cannot apply it, so it offers to read it as the meal
+  const box = page.getByTestId('fixit-input')
+  if (!(await box.isVisible())) await page.getByTestId('fixit-toggle').click()
+  await box.fill('Three lamb cutlets with potato mash')
+  await page.getByTestId('fixit-submit').click()
+  await expect(page.getByTestId('fixit-unhandled')).toBeVisible()
+  await page.getByTestId('fixit-reread').click()
+  await expect(page.getByTestId('fixit-summary')).toContainText('Replaced the meal with')
+  await expect(page.locator('input[value="Lamb cutlet, grilled"]')).toBeVisible()
+  await expect(page.locator('input[value="Mashed potato"]')).toBeVisible()
+  await expect(page.getByText(/AFCD F004918/)).toBeVisible() // the national-database record is shown
+  await expect(page.getByText(/USDA SR Legacy 168555/)).toBeVisible()
+})
