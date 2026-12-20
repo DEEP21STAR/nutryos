@@ -86,3 +86,80 @@ test('Today workout strip: appears when today has a planned routine, says done a
   await hub.getByTestId(`plan-day-${todayIdx}`).click() // Push -> rest
   await expect(strip).toHaveCount(0)
 })
+
+test('cloud backup: says so plainly when the gym table has not been created, and keeps working', async ({ app: page }) => {
+  await page.route('**/rest/v1/gym_state*', (route) =>
+    route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ code: 'PGRST205', message: "Could not find the table 'public.gym_state' in the schema cache" }) }),
+  )
+  await openToday(page)
+  const hub = page.getByTestId('gym-hub')
+  await expect(hub.getByTestId('gym-sync-note')).toContainText('saved on this device only')
+  await hub.getByRole('button', { name: '+ Push' }).click() // the gym still works
+  await expect(page.getByRole('button', { name: 'Start: Push' })).toBeVisible()
+})
+
+test('cloud backup: a session logged on another device appears here, and a save here uploads', async ({ app: page }) => {
+  const remote = {
+    user_id: 'x', plan: [], plan_at: null, tombs: {}, routines: [],
+    sessions: [{ id: 'sfromphone', startedAt: '2026-12-10T08:00:00.000Z', endedAt: '2026-12-10T09:00:00.000Z',
+      exercises: [{ name: 'Zercher squat', sets: [{ weightKg: 100, reps: 5, at: '2026-12-10T08:10:00.000Z' }] }] }],
+  }
+  const uploads: unknown[] = []
+  await page.route('**/rest/v1/gym_state*', async (route) => {
+    const req = route.request()
+    const h = { 'access-control-allow-origin': '*' }
+    if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', headers: h, body: JSON.stringify(remote) })
+    uploads.push(req.postDataJSON())
+    return route.fulfill({ status: 201, contentType: 'application/json', headers: h, body: '{}' })
+  })
+  await openToday(page)
+  const hub = page.getByTestId('gym-hub')
+  await expect(hub.getByText('Zercher squat').first()).toBeVisible() // came from the other device
+  await expect(hub.getByTestId('gym-sync-note')).toHaveCount(0)
+  await expect.poll(() => uploads.length).toBeGreaterThan(0) // and the merged copy was uploaded
+  const last = uploads[uploads.length - 1] as { sessions: { id: string }[] }
+  expect(last.sessions.map((s) => s.id)).toContain('sfromphone')
+})
+
+test('training dashboard: empty until a session is done, then shows totals, balance and strongest lifts', async ({ app: page }) => {
+  await openToday(page)
+  await page.getByRole('button', { name: /Progress/ }).click()
+  await expect(page.getByTestId('td-empty')).toBeVisible()
+  await page.getByRole('button', { name: /Today/ }).first().click()
+  await page.getByRole('button', { name: '+ Start a strength session' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Strength session' })
+  await page.getByLabel('Exercise').fill('Bench press')
+  await page.getByLabel('Weight (kg)').fill('60')
+  await page.getByLabel('Reps', { exact: true }).fill('8')
+  await page.getByRole('button', { name: 'Add set' }).click()
+  await expect(sheet.getByText('Set 1: 60 kg × 8')).toBeVisible()
+  await page.getByRole('button', { name: 'Finish' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: /Progress/ }).click()
+  const td = page.getByTestId('training-dashboard')
+  await expect(td.getByTestId('td-totals')).toContainText('Sessions')
+  await expect(td.getByTestId('td-balance')).toContainText('Chest')
+  await expect(td.getByTestId('td-lifts')).toContainText(/bench press/i)
+})
+
+test('lift figure follows the male/female choice and remembers it', async ({ app: page }) => {
+  await page.addInitScript(() => {
+    const d = new Date(Date.now() - 86400e3)
+    localStorage.setItem('nutryos_strength_v1_00000000-0000-4000-8000-000000000001', JSON.stringify([{
+      id: 'sfig', startedAt: d.toISOString(), endedAt: new Date(d.getTime() + 3600e3).toISOString(),
+      exercises: [{ name: 'Back squat', sets: [{ weightKg: 100, reps: 5, at: d.toISOString() }] }],
+    }]))
+  })
+  await openToday(page)
+  const hub = page.getByTestId('gym-hub')
+  await hub.getByRole('button', { name: /back squat/i }).first().click()
+  const pick = hub.getByTestId('figure-sex')
+  await expect(pick).toBeVisible()
+  await pick.getByRole('button', { name: 'Female' }).click()
+  await expect(hub.locator('svg[aria-label*="animated"] path').first()).toHaveAttribute('stroke', '#ff5ea8')
+  await page.reload()
+  await openToday(page)
+  await hub.getByRole('button', { name: /back squat/i }).first().click()
+  await expect(hub.locator('svg[aria-label*="animated"] path').first()).toHaveAttribute('stroke', '#ff5ea8')
+  await expect(hub.getByTestId('figure-sex').getByRole('button', { name: 'Female' })).toHaveAttribute('aria-pressed', 'true')
+})

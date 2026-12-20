@@ -10,7 +10,7 @@ import { loadLocalWeights, mergeWeights, validWeightKg } from '@/lib/weightLocal
 import {
   addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet,
   saveSessions, sessionMinutes, sessionSetCount, sessionVolume, suggestExercises, validSet, upNext,
-  loadRoutines, saveRoutines, routineFromSession, upsertRoutine,
+  loadRoutines, saveRoutines, routineFromSession, upsertRoutine, GYM_CHANGE_EVENT,
   type Routine, type StrengthSession,
 } from '@/lib/strength'
 
@@ -46,6 +46,12 @@ function StrengthLogInner({ userId }: { userId: string }) {
   const [routines, setRoutines] = useState<Routine[]>(() => loadRoutines(userId))
   const [open, setOpen] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
+  // A cloud merge (or a plan/routine change elsewhere) writes to storage: re-read it so the next save here cannot overwrite it with a stale list.
+  useEffect(() => {
+    const reload = () => { setSessions(loadSessions(userId)); setRoutines(loadRoutines(userId)) }
+    window.addEventListener(GYM_CHANGE_EVENT, reload)
+    return () => window.removeEventListener(GYM_CHANGE_EVENT, reload)
+  }, [userId])
 
   const commit = useCallback(
     (next: StrengthSession[]) => {

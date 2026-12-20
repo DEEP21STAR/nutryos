@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { TodayRing } from '@/components/TodayRing'
+import { saveFigureSex } from '@/lib/profileSex'
 import { calculateGoals, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
 import type { Goals } from '@/lib/types'
 
@@ -243,7 +244,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
           </button>
         )}
         <button
-          onClick={() => (step === 'review' ? computedGoals && onComplete(computedGoals, name.trim()) : next())}
+          onClick={() => (step === 'review' ? computedGoals && (sex && saveFigureSex(sex), onComplete(computedGoals, name.trim())) : next())}
           disabled={!canAdvance[step]}
           className="flex-1 rounded-xl py-3 text-body font-semibold text-bg-primary transition-colors disabled:opacity-30"
           style={{ background: themeColor, boxShadow: `0 0 20px -4px ${themeColor}` }}

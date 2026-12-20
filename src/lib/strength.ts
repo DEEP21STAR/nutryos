@@ -200,8 +200,37 @@ export function notifyGymChange(): void {
   try { window.dispatchEvent(new Event(GYM_CHANGE_EVENT)) } catch { /* no window (tests): nothing is listening */ }
 }
 
+/**
+ * Removed ids are remembered ("tombstones") so a deleted session or routine is not brought back by the
+ * cloud merge from another device. Capped so the list cannot grow without bound.
+ */
+export interface GymTombs { sessions: Record<string, string>; routines: Record<string, string> }
+const tkey = (userId: string) => `nutryos_gym_tombs_v1_${userId}`
+const MAX_TOMBS = 500
+export function loadTombs(userId: string): GymTombs {
+  try {
+    const raw = JSON.parse(localStorage.getItem(tkey(userId)) ?? 'null')
+    const ok = (o: unknown): Record<string, string> => (o && typeof o === 'object' ? (o as Record<string, string>) : {})
+    return { sessions: ok(raw?.sessions), routines: ok(raw?.routines) }
+  } catch { return { sessions: {}, routines: {} } }
+}
+export function saveTombs(userId: string, tombs: GymTombs): void {
+  const cap = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).sort((a, b) => b[1].localeCompare(a[1])).slice(0, MAX_TOMBS))
+  try { localStorage.setItem(tkey(userId), JSON.stringify({ sessions: cap(tombs.sessions), routines: cap(tombs.routines) })) } catch { /* full or blocked: the removal just may not stick across devices */ }
+}
+function recordRemovals(userId: string, kind: 'sessions' | 'routines', before: { id: string }[], after: { id: string }[]): void {
+  const keep = new Set(after.map((x) => x.id))
+  const gone = before.filter((x) => !keep.has(x.id))
+  if (gone.length === 0) return
+  const tombs = loadTombs(userId)
+  const now = new Date().toISOString()
+  for (const g of gone) tombs[kind][g.id] = now
+  saveTombs(userId, tombs)
+}
+
 export function saveSessions(userId: string, sessions: StrengthSession[]): boolean {
   try {
+    recordRemovals(userId, 'sessions', loadSessions(userId), sessions)
     localStorage.setItem(key(userId), JSON.stringify(sessions))
     notifyGymChange()
     return true
@@ -242,6 +271,7 @@ export function loadRoutines(userId: string): Routine[] {
 
 export function saveRoutines(userId: string, routines: Routine[]): boolean {
   try {
+    recordRemovals(userId, 'routines', loadRoutines(userId), routines)
     localStorage.setItem(rkey(userId), JSON.stringify(routines))
     notifyGymChange()
     return true

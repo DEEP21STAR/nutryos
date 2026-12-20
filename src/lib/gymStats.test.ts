@@ -112,3 +112,31 @@ describe('progressionHint', () => {
     expect(h?.text).toContain('7 reps')
   })
 })
+
+import { activityGrid, patternSets, trainingTotals } from '@/lib/gymStats'
+describe('training dashboard stats', () => {
+  const now = new Date(2026, 11, 16, 12) // Wed 16 Dec 2026
+  const mk = (id: string, iso: string, name: string, sets: [number, number][]): StrengthSession => ({
+    id, startedAt: iso, endedAt: new Date(Date.parse(iso) + 3600e3).toISOString(),
+    exercises: [{ name, sets: sets.map(([w, r]) => ({ weightKg: w, reps: r, at: iso })) }],
+  } as StrengthSession)
+  const list = [
+    mk('a', new Date(2026, 11, 14, 9).toISOString(), 'Back squat', [[100, 5], [100, 5]]),
+    mk('b', new Date(2026, 11, 15, 9).toISOString(), 'Bench press', [[60, 8]]),
+    mk('old', new Date(2026, 8, 1, 9).toISOString(), 'Barbell row', [[50, 10]]),
+  ]
+  it('totals only the recent finished sessions', () => {
+    const t = trainingTotals(list, 4, now)
+    expect(t.sessions).toBe(2); expect(t.sets).toBe(3); expect(t.volumeKg).toBe(100 * 5 * 2 + 60 * 8)
+  })
+  it('grid marks the right days and leaves future days empty', () => {
+    const g = activityGrid(list, 12, now)
+    expect(g).toHaveLength(12)
+    const last = g[11] // this week: Mon 14, Tue 15, Wed 16 (today), Thu..Sun in the future
+    expect(last[0]).toBe(1); expect(last[1]).toBe(1); expect(last[2]).toBe(0); expect(last[3]).toBeNull()
+  })
+  it('counts sets per movement pattern in the window', () => {
+    const p = patternSets(list, 28, now)
+    expect(p.squat).toBe(2); expect(p.bench).toBe(1); expect(p.row).toBe(0)
+  })
+})

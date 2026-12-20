@@ -24,6 +24,7 @@ import { Achievements } from '@/components/Achievements'
 import { SectionEyebrow } from '@/components/SectionEyebrow'
 import { TodayGlance } from '@/components/TodayGlance'
 import { TodayWorkoutStrip } from '@/components/TodayWorkoutStrip'
+import { startGymSync } from '@/lib/gymSync'
 import { useIsDesktop } from '@/lib/useIsDesktop'
 import { TabBar, type TabKey } from '@/components/TabBar'
 import { WhetuFooter } from '@/components/WhetuFooter'
@@ -38,6 +39,7 @@ import { hasSeenTour, markTourSeen } from '@/lib/guidance'
 // app after App.tsx itself, and were previously all precached into the main bundle even though
 // most sessions never open Settings, Together mode, or Progress photos. Named exports (not
 // default), so each needs the .then() unwrap — React.lazy only accepts a `{ default }` shape.
+const TrainingDashboard = lazy(() => import('@/components/TrainingDashboard').then((m) => ({ default: m.TrainingDashboard })))
 const TrendsHistory = lazy(() => import('@/components/TrendsHistory').then((m) => ({ default: m.TrendsHistory })))
 const VoiceCapture = lazy(() => import('@/components/VoiceCapture').then((m) => ({ default: m.VoiceCapture })))
 const TogetherMode = lazy(() => import('@/components/TogetherMode').then((m) => ({ default: m.TogetherMode })))
@@ -252,6 +254,12 @@ export default function App() {
 
   // Bootstrap: real Supabase anonymous auth + real meals load + real
   // realtime subscription for cross-device sync. No mock data anywhere in
+  // Gym data: merge with the cloud copy and keep it backed up (no-op with a plain note until the gym_state table exists).
+  useEffect(() => {
+    if (!userId) return
+    return startGymSync(userId)
+  }, [userId])
+
   // this path.
   useEffect(() => {
     let channel: RealtimeChannel | null = null
@@ -722,6 +730,12 @@ export default function App() {
           <Suspense fallback={<ScreenFallback />}>
             <TrendsHistory userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
           </Suspense>
+          {/* Training trends from the gym log: weekly volume, training days, balance, strongest lifts. */}
+          {userId && (
+            <Suspense fallback={null}>
+              <TrainingDashboard userId={userId} />
+            </Suspense>
+          )}
           {/* Progress photos — private timeline + before/after compare + share, its own
               top-level section matching Achievements/TrendsHistory's pattern. */}
           {userId && (

@@ -1,4 +1,5 @@
-import { bestByExercise, epley1RM, normName, notifyGymChange, sessionVolume, type StrengthSession } from '@/lib/strength'
+import { bestByExercise, epley1RM, normName, notifyGymChange, sessionMinutes, sessionSetCount, sessionVolume, type StrengthSession } from '@/lib/strength'
+import { liftPattern, type LiftPattern } from '@/lib/liftPattern'
 
 /** Pure helpers for the "My gym" panel. Everything is derived from the local strength sessions: nothing is sent anywhere. */
 
@@ -112,8 +113,13 @@ export function loadWeekPlan(): WeekPlan {
   } catch { /* unreadable: start empty */ }
   return [...EMPTY_PLAN]
 }
-export function saveWeekPlan(p: WeekPlan): boolean {
-  try { localStorage.setItem(WEEK_PLAN_KEY, JSON.stringify(p)); notifyGymChange(); return true } catch { return false }
+export const WEEK_PLAN_AT_KEY = 'nutryos-gym-plan-at-v1'
+/** When the plan was last edited on this device (ISO), so the cloud merge can keep the newest edit. */
+export function loadWeekPlanAt(): string {
+  try { return localStorage.getItem(WEEK_PLAN_AT_KEY) ?? '' } catch { return '' }
+}
+export function saveWeekPlan(p: WeekPlan, at: string = new Date().toISOString()): boolean {
+  try { localStorage.setItem(WEEK_PLAN_KEY, JSON.stringify(p)); localStorage.setItem(WEEK_PLAN_AT_KEY, at); notifyGymChange(); return true } catch { return false }
 }
 /** Monday-first weekday index for a date (Mon = 0 … Sun = 6), in the device's local time. */
 export function weekdayIndex(d: Date): number { return (d.getDay() + 6) % 7 }
@@ -152,4 +158,44 @@ export function progressionHint(lastSets: { weightKg: number; reps: number }[] |
     return { weightKg: w, text: `You hit ${minReps} reps at ${fmt(top)} kg. Try ${fmt(w)} kg.` }
   }
   return { weightKg: top, text: `Stay at ${fmt(top)} kg and aim for ${minReps + 1} reps on every set.` }
+}
+
+// ── Training dashboard (Progress tab) ───────────────────────────────────────────────────────────
+export interface TrainingTotals { sessions: number; sets: number; volumeKg: number; minutes: number }
+/** Totals over the last `weeks` weeks (this week included) from finished sessions. */
+export function trainingTotals(sessions: StrengthSession[], weeks = 4, now = new Date()): TrainingTotals {
+  const from = weekStart(now).getTime() - (weeks - 1) * 7 * 864e5
+  const t: TrainingTotals = { sessions: 0, sets: 0, volumeKg: 0, minutes: 0 }
+  for (const s of finished(sessions)) {
+    if (Date.parse(s.startedAt) < from) continue
+    t.sessions++; t.sets += sessionSetCount(s); t.volumeKg += sessionVolume(s); t.minutes += sessionMinutes(s)
+  }
+  return { ...t, volumeKg: Math.round(t.volumeKg) }
+}
+
+/** Sessions per day for the last `weeks` weeks as [week][Mon..Sun], oldest week first. Days after today are null. */
+export function activityGrid(sessions: StrengthSession[], weeks = 12, now = new Date()): (number | null)[][] {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const first = weekStart(now).getTime() - (weeks - 1) * 7 * 864e5
+  const grid: (number | null)[][] = Array.from({ length: weeks }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => (first + (w * 7 + d) * 864e5 > today ? null : 0)))
+  for (const s of finished(sessions)) {
+    const d = new Date(s.startedAt)
+    const day = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - first) / 864e5)
+    if (day < 0 || day >= weeks * 7) continue
+    const cell = grid[Math.floor(day / 7)][day % 7]
+    if (cell !== null) grid[Math.floor(day / 7)][day % 7] = cell + 1
+  }
+  return grid
+}
+
+/** Sets per movement pattern over the last `days` days. The pattern comes from the exercise name, so it is a guess. */
+export function patternSets(sessions: StrengthSession[], days = 28, now = new Date()): Record<LiftPattern, number> {
+  const out: Record<LiftPattern, number> = { squat: 0, deadlift: 0, bench: 0, press: 0, row: 0, curl: 0 }
+  const from = now.getTime() - days * 864e5
+  for (const s of finished(sessions)) {
+    if (Date.parse(s.startedAt) < from) continue
+    for (const e of s.exercises) out[liftPattern(e.name)] += e.sets.length
+  }
+  return out
 }

@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Flame, Trophy } from 'lucide-react'
 import { hapticTap } from '@/lib/haptics'
-import { LiftFigure } from '@/components/LiftFigure'
+import { FigureSexPick, LiftFigure } from '@/components/LiftFigure'
 import { getCachedDisplayName } from '@/lib/displayNameCache'
 import { cycleDay, howToUrl, liftSeries, loadWeekGoal, loadWeekPlan, nextRoutine, prBoard, saveWeekGoal, saveWeekPlan, sessionsThisWeek, STARTER_SPLITS, todaysRoutine, weekdayIndex, weekStreak, weeklyVolume } from '@/lib/gymStats'
+import { gymSyncStatus, GYM_SYNC_STATUS_EVENT, type GymSyncStatus } from '@/lib/gymSync'
 import { newSession, upsertRoutine, type Routine, type StrengthSession } from '@/lib/strength'
 
 const GYM = '#34d399'
@@ -38,6 +39,12 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
   const cycle = (d: number) => { const p = cycleDay(plan, d, routines); setPlan(p); saveWeekPlan(p) }
   const name = (getCachedDisplayName() ?? '').trim().slice(0, 30)
   const splits = STARTER_SPLITS.filter((s) => !haveNames.has(s.name.toLowerCase()))
+  const [sync, setSync] = useState<GymSyncStatus>(gymSyncStatus())
+  useEffect(() => {
+    const on = () => setSync(gymSyncStatus())
+    window.addEventListener(GYM_SYNC_STATUS_EVENT, on)
+    return () => window.removeEventListener(GYM_SYNC_STATUS_EVENT, on)
+  }, [])
   const setG = (n: number) => { const g = Math.min(7, Math.max(1, n)); setGoal(g); saveWeekGoal(g) }
 
   return (
@@ -91,11 +98,19 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
                     <a href={howToUrl(r.name)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${r.name} (opens in a new tab)`} className="inline-flex min-h-11 items-center px-1 text-text-secondary underline">How to</a>
                   </span>
                 </div>
-                {openLift === r.name && <><LiftFigure name={r.name} calm={calm} /><LiftChart points={liftSeries(sessions, r.name)} calm={calm} /></>}
+                {openLift === r.name && <><LiftFigure name={r.name} calm={calm} /><FigureSexPick /><LiftChart points={liftSeries(sessions, r.name)} calm={calm} /></>}
               </li>
             ))}
           </ul>
         </div>
+      )}
+
+      {(sync === 'local-only' || sync === 'error') && (
+        <p className="text-xs text-text-tertiary" data-testid="gym-sync-note" role="status">
+          {sync === 'local-only'
+            ? 'Gym data is saved on this device only. Cloud backup needs a one-time setup.'
+            : "Couldn't reach cloud backup. Your gym data is safe on this device and will retry."}
+        </p>
       )}
 
       {routines.length > 0 && (
