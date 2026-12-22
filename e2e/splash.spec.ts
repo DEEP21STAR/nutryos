@@ -17,16 +17,26 @@ test('greeting splash shows the greeting and has no progress dashes', async ({ p
     } catch {
       /* ignore */
     }
+    // The greeting is only held for 1.6 s, so the page itself watches every frame of it.
+    const seen = { full: 0, dashes: 0 }
+    Object.assign(window, { splashSeen: seen })
+    const look = () => {
+      const g = document.querySelector('[data-testid="splash-greeting"]')
+      if (g && getComputedStyle(g).opacity === '1') {
+        seen.full++
+        seen.dashes = Math.max(seen.dashes, document.querySelectorAll('[data-testid="splash-progress-dash"]').length)
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
   })
   await page.goto('./')
   const greeting = page.getByTestId('splash-greeting')
-  await expect(greeting).toBeVisible()
   await expect(greeting).toContainText(/Good (Morning|Afternoon|Evening)/)
-  await expect(page.getByTestId('splash-progress-dash')).toHaveCount(0)
-  // Still zero a moment later while the greeting is held.
-  await page.waitForTimeout(800)
-  await expect(greeting).toHaveCSS('opacity', '1')
-  await expect(page.getByTestId('splash-progress-dash')).toHaveCount(0)
+  await expect(greeting).toHaveCSS('opacity', '0', { timeout: 15_000 }) // held, then gone
+  const seen = await page.evaluate(() => (window as unknown as { splashSeen: { full: number; dashes: number } }).splashSeen)
+  expect(seen.full).toBeGreaterThan(3)
+  expect(seen.dashes).toBe(0)
 })
 
 test('category tour (first run) still shows its six progress dashes after the greeting', async ({ page }) => {

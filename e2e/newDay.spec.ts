@@ -4,6 +4,8 @@ const USER = '00000000-0000-4000-8000-000000000001'
 
 test('leaving the app open overnight starts a fresh day (yesterday\'s food is not counted as today\'s)', async ({ app: page, context }) => {
   // The page clock moves; the fake backend answers from the same meal, filtered by the date the app asks for.
+  // Animation off: the simulated clock would otherwise replay every frame, which takes longer than the test is allowed.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const lunch = new Date(); lunch.setHours(12, 0, 0, 0)
   await page.clock.install({ time: new Date(lunch.getTime() + 60 * 60_000) })
   const row = {
@@ -17,9 +19,11 @@ test('leaving the app open overnight starts a fresh day (yesterday\'s food is no
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
   })
   await page.goto('./')
-  await page.clock.runFor(1500)
-  await page.getByRole('button', { name: 'Skip' }).click()
-  await page.clock.runFor(4000)
+  await expect(async () => { // the greeting closes by itself when animation is off
+    await page.clock.runFor(1000)
+    await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible({ timeout: 200 })
+  }).toPass({ timeout: 30_000 })
+  await page.clock.runFor(3000)
   const left = page.getByText(/You have \d+ kcal left/)
   await expect(left).toContainText('1560')
   await page.clock.fastForward('14:00:00')
