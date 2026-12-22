@@ -14,7 +14,7 @@ export type AccentColor = 'emerald' | 'violet' | 'amber' | 'rose' | 'sky' | 'lim
 export const ACCENT_PRESETS: Record<AccentColor, { label: string; hex: string; onLight: string; glow: string }> = {
   emerald: { label: 'Emerald', hex: '#00e5a0', onLight: '#007a57', glow: 'rgb(0 229 160 / 0.35)' },
   violet: { label: 'Violet', hex: '#8b5cf6', onLight: '#6d3fd1', glow: 'rgb(139 92 246 / 0.35)' },
-  amber: { label: 'Amber', hex: '#ffb800', onLight: '#8a5a00', glow: 'rgb(255 184 0 / 0.35)' },
+  amber: { label: 'Amber', hex: '#ffb800', onLight: '#825400', glow: 'rgb(255 184 0 / 0.35)' },
   rose: { label: 'Rose', hex: '#ff5e8a', onLight: '#c2255c', glow: 'rgb(255 94 138 / 0.35)' },
   sky: { label: 'Sky', hex: '#3b9dff', onLight: '#1565c0', glow: 'rgb(59 157 255 / 0.35)' },
   lime: { label: 'Lime', hex: '#a3e635', onLight: '#4a7a0c', glow: 'rgb(163 230 53 / 0.35)' },

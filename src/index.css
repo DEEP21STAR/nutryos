@@ -86,7 +86,7 @@
   --color-bg-tertiary: #e1e1e8;
 
   --color-accent-health: var(--accent-pick-light, #007a57); /* deepened from #00e5a0 for contrast on a light ground */
-  --color-accent-energy: #8a5a00;
+  --color-accent-energy: #825400;
   --ink: 42%; /* how far section colours are deepened when used as text */
   --color-gym-text: #0b7a55;
   --color-accent-ai: #6d3fd1;
@@ -1347,3 +1347,12 @@ body,
 /* Short phones: the setup ring shrinks so it stays above the buttons */
 @media (max-height: 700px) { .setup-ring { zoom: .72; } }
 @media (max-height: 600px) { .setup-ring { zoom: .5; } }
+
+/* Pace planner */
+.pace-range { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; cursor: pointer; touch-action: pan-y; }
+.pace-range::-webkit-slider-runnable-track { height: 8px; border-radius: 9px; background: linear-gradient(var(--c), var(--c)) 0 / var(--fill) 100% no-repeat, rgb(148 163 184 / .3); }
+.pace-range::-moz-range-track { height: 8px; border-radius: 9px; background: linear-gradient(var(--c), var(--c)) 0 / var(--fill) 100% no-repeat, rgb(148 163 184 / .3); }
+.pace-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -10px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 3px 12px rgb(0 0 0 / .35); }
+.pace-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; background: var(--c); box-shadow: 0 3px 12px rgb(0 0 0 / .35); }
+.pace-range:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; border-radius: 12px; }
+@media (max-height: 600px) { .pace-chart { max-height: 104px; } }

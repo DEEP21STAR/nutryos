@@ -1,3 +1,4 @@
+import type { Goals } from '@/lib/types'
 import { localDateKey } from '@/lib/stats'
 import { LookSettings } from '@/components/LookPicker'
 import { useEffect, useState } from 'react'
@@ -43,6 +44,8 @@ interface SettingsPanelProps {
   onDisplayNameChange: (name: string) => void
   onOpenHelp: () => void
   onReplayTour: () => void
+  goals?: Goals | null
+  onChangePlan?: () => void
 }
 
 /**
@@ -68,6 +71,8 @@ export function SettingsPanel({
   onDisplayNameChange,
   onOpenHelp,
   onReplayTour,
+  goals = null,
+  onChangePlan,
 }: SettingsPanelProps) {
   const effects = useEffects()
   const sounds = useSounds()
@@ -149,6 +154,14 @@ export function SettingsPanel({
       </div>
 
       <div className="mx-4 mt-6 flex flex-col gap-4">
+        {goals && onChangePlan && (
+          <section className="glass-card flex flex-col gap-3 p-4" data-testid="my-plan">
+            <h3 className="text-body font-semibold">My plan</h3>
+            <p className="text-body tabular-nums"><b>{goals.calorieGoal.toLocaleString('en-NZ')} kcal</b> a day</p>
+            <p className="text-caption text-text-secondary tabular-nums">Protein {goals.proteinGoalG} g, fat {goals.fatGoalG} g, carbs {goals.carbsGoalG} g</p>
+            <button onClick={onChangePlan} className="rounded-xl border border-white/10 bg-bg-secondary py-3 text-body text-text-secondary">Change my plan</button>
+          </section>
+        )}
         {userId && (
           <section className="glass-card flex flex-col gap-3 p-4">
             <h3 className="text-body font-semibold">Profile</h3>

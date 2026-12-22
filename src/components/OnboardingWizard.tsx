@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import { TodayRing } from '@/components/TodayRing'
-import { saveFigureSex } from '@/lib/profileSex'
-import { saveBody } from '@/lib/profileBody'
+import { loadFigureSex, saveFigureSex } from '@/lib/profileSex'
+import { loadBody, saveBody } from '@/lib/profileBody'
 import { RulerDial } from '@/components/RulerDial'
 import { SetupRing } from '@/components/SetupRing'
+import { loadPlan, savePlan } from '@/lib/planAnswers'
+import { PacePlanner } from '@/components/PacePlanner'
 import { useEffects } from '@/lib/effects'
 import { LookPicker } from '@/components/LookPicker'
-import { calculateGoals, goalWasRaised, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
+import { calculateGoals, goalWasRaised, planCaution, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
 import type { Goals } from '@/lib/types'
 
-const STEPS = ['welcome', 'name', 'sex', 'look', 'age', 'height', 'weight', 'target', 'activity', 'goal', 'review'] as const
-type Step = (typeof STEPS)[number]
+const ALL_STEPS = ['welcome', 'name', 'sex', 'look', 'age', 'height', 'weight', 'target', 'activity', 'goal', 'review'] as const
+/** Changing the plan later asks only what the goal is worked out from, and skips what is already known and does not change. */
+const EDIT_STEPS = ['sex', 'age', 'height', 'weight', 'target', 'activity', 'goal', 'review'] as const satisfies readonly (typeof ALL_STEPS)[number][]
+type Step = (typeof ALL_STEPS)[number]
 
 // Gendered personalization (Deep's real request) — once a sex is picked, every step after it
 // (age onward, including the progress bar and Continue button) picks up this accent instead of
@@ -37,16 +41,18 @@ const ACTIVITY_OPTIONS: { value: ActivityLevel; label: string; hint: string }[] 
  * their real computed targets, so onboarding ends on the object it was
  * building toward the whole time.
  */
-export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, name: string) => void }) {
+export function OnboardingWizard({ onComplete, edit = false, latestWeightKg, onCancel }: { onComplete: (goals: Goals, name: string) => void; edit?: boolean; latestWeightKg?: number | null; onCancel?: () => void }) {
+  const [was] = useState((): ReturnType<typeof loadPlan> => (edit ? { sex: loadFigureSex() ?? undefined, heightCm: loadBody().heightCm ?? undefined, ...loadPlan() } : {}))
+  const [STEPS] = useState<readonly Step[]>(() => (!edit ? ALL_STEPS : EDIT_STEPS.filter((s) => !((s === 'sex' && was.sex) || (s === 'age' && was.age) || (s === 'height' && was.heightCm)))))
   const [stepIndex, setStepIndex] = useState(0)
   const [name, setName] = useState('')
-  const [sex, setSex] = useState<Sex | null>(null)
-  const [age, setAge] = useState('')
-  const [heightCm, setHeightCm] = useState('')
-  const [weightKg, setWeightKg] = useState('')
-  const [targetWeightKg, setTargetWeightKg] = useState('')
-  const [activityLevel, setActivityLevel] = useState<ActivityLevel | null>(null)
-  const [goalRate, setGoalRate] = useState(0.5)
+  const [sex, setSex] = useState<Sex | null>(was.sex ?? null)
+  const [age, setAge] = useState(was.age ? String(was.age) : '')
+  const [heightCm, setHeightCm] = useState(was.heightCm ? String(was.heightCm) : '')
+  const [weightKg, setWeightKg] = useState(edit && (latestWeightKg ?? was.weightKg) ? String(latestWeightKg ?? was.weightKg) : '')
+  const [targetWeightKg, setTargetWeightKg] = useState(was.targetWeightKg ? String(was.targetWeightKg) : '')
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel | null>(was.activityLevel ?? null)
+  const [goalRate, setGoalRate] = useState(was.goalRate ?? 0.5)
 
   const step: Step = STEPS[stepIndex]
   const progressPct = ((stepIndex + 1) / STEPS.length) * 100
@@ -79,12 +85,22 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
       : null
 
   const computedGoals = answers ? calculateGoals(answers) : null
+  const planAnswers = answers && Number.isFinite(targetWeightNum) ? answers : null
 
   function next() {
     if (stepIndex < STEPS.length - 1) setStepIndex(stepIndex + 1)
   }
   function back() {
     if (stepIndex > 0) setStepIndex(stepIndex - 1)
+  }
+
+  function finish() {
+    if (!computedGoals || !answers) return
+    savePlan({ sex: answers.sex, age: answers.age, heightCm: answers.heightCm, weightKg: answers.weightKg, targetWeightKg: targetWeightNum, activityLevel: answers.activityLevel, goalRate, savedOn: new Date().toISOString() })
+    saveFigureSex(answers.sex)
+    // the starting weight stays what it was at the start
+    saveBody(edit ? { heightCm: answers.heightCm } : { heightCm: answers.heightCm, startWeightKg: answers.weightKg })
+    onComplete(computedGoals, name.trim())
   }
 
   const magic = useEffects() === 'magic'
@@ -117,9 +133,10 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
             style={{ width: `${progressPct}%`, background: themeColor, boxShadow: `0 0 12px 1px ${themeColor}` }}
           />
         </div>
-        <p className="text-caption text-text-tertiary">
-          Step {stepIndex + 1} of {STEPS.length}
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="text-caption text-text-tertiary">{edit ? 'Change my plan. ' : ''}Step {stepIndex + 1} of {STEPS.length}</p>
+          {edit && <button onClick={onCancel} className="-my-2 py-2 pl-4 text-caption text-text-secondary underline" aria-label="Cancel, keep my plan">Cancel</button>}
+        </div>
       </div>
 
       <div className="mx-4 mt-6 flex flex-1 flex-col">
@@ -223,7 +240,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
 
         {step === 'goal' && (
           <StepCard
-            ring={ring}
+            ring={magic && planAnswers && impliedDirection !== 'maintain' ? null : ring}
             title="How fast?"
             subtitle={
               impliedDirection === 'maintain'
@@ -231,7 +248,8 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
                 : `Based on your numbers, this looks like a ${impliedDirection === 'lose' ? 'weight-loss' : 'weight-gain'} goal.`
             }
           >
-            {impliedDirection !== 'maintain' && (
+            {impliedDirection !== 'maintain' && magic && planAnswers && <PacePlanner answers={planAnswers} targetKg={targetWeightNum} rate={goalRate} onRate={setGoalRate} color={themeColor} hold={planCaution(planAnswers, targetWeightNum) !== null} />}
+            {impliedDirection !== 'maintain' && !(magic && planAnswers) && (
               <div className="flex flex-col gap-2">
                 {[0.25, 0.5, 0.75, 1].map((rate) => (
                   <ChoiceButton key={rate} selected={goalRate === rate} onClick={() => setGoalRate(rate)} color={themeColor}>
@@ -240,6 +258,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
                 ))}
               </div>
             )}
+            {answers && planCaution(answers, targetWeightNum) && <p role="status" className="rounded-xl border border-white/10 p-3 text-body text-text-secondary" style={{ borderColor: 'var(--color-accent-energy)' }}>{planCaution(answers, targetWeightNum)}</p>}
           </StepCard>
         )}
 
@@ -267,12 +286,12 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
           </button>
         )}
         <button
-          onClick={() => (step === 'review' ? computedGoals && (sex && saveFigureSex(sex), saveBody({ heightCm: parseFloat(heightCm) || null, startWeightKg: parseFloat(weightKg) || null }), onComplete(computedGoals, name.trim())) : next())}
+          onClick={() => (step === 'review' ? finish() : next())}
           disabled={!canAdvance[step]}
           className="flex-1 rounded-xl py-3 text-body font-semibold text-bg-primary transition-colors disabled:opacity-30"
           style={{ background: themeColor, color: sex ? '#0a0a0f' : undefined, boxShadow: `0 0 20px -4px ${themeColor}` }}
         >
-          {step === 'review' ? 'Start using NUTRYOS' : 'Continue'}
+          {step === 'review' ? (edit ? 'Use this plan' : 'Start using NUTRYOS') : 'Continue'}
         </button>
       </div>
     </div>

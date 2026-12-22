@@ -77,3 +77,24 @@ export function calculateGoals(answers: OnboardingAnswers): Goals {
 
   return { calorieGoal, proteinGoalG, fatGoalG, carbsGoalG }
 }
+
+/** kg a week this plan really moves, worked back from the calories it sets. Slower than asked when the target was raised to the minimum. */
+export function realRateKgPerWeek(a: OnboardingAnswers): number {
+  if (a.goalDirection === 'maintain') return 0
+  const { tdee } = rawCalorieGoal(a)
+  return Math.max(0, (Math.abs(tdee - calculateGoals(a).calorieGoal) * 7) / KCAL_PER_KG)
+}
+
+/** Weeks to the target at that real rate. Null when the plan would not get there. An estimate: real bodies slow down as they change. */
+export function weeksToTarget(a: OnboardingAnswers, targetKg: number): number | null {
+  const gap = Math.abs(a.weightKg - targetKg), rate = realRateKgPerWeek(a)
+  return rate < 0.02 ? null : Math.max(1, Math.ceil(gap / rate - 0.05))
+}
+
+/** A plain caution for a plan that needs a doctor's view first, or null. General guidance for adults, not medical advice. */
+export function planCaution(a: OnboardingAnswers, targetKg: number): string | null {
+  if (a.goalDirection !== 'lose') return null
+  if (a.age < 18) return 'You are still growing. Please talk to a doctor before trying to lose weight.'
+  if (targetKg / (a.heightCm / 100) ** 2 < 18.5) return 'That target is below the healthy weight range for your height. Please talk to a doctor first.'
+  return null
+}

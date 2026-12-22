@@ -90,6 +90,8 @@ import { playScanSuccessPing } from '@/lib/chime'
 import { hapticSuccess, hapticCelebrate } from '@/lib/haptics'
 import { ensureAuthenticated } from '@/lib/auth'
 import { insertMeal, listMealsSince, listTodayMeals, subscribeToMeals } from '@/lib/mealsRepo'
+import { listWeightLogsSince, type WeightLog } from '@/lib/weightRepo'
+import { localWeightsSince, mergeWeights } from '@/lib/weightLocal'
 import { fetchGoals, saveGoals } from '@/lib/goalsRepo'
 import { fetchAvatarUrl, fetchDisplayName, saveDisplayName } from '@/lib/avatarRepo'
 import { setCachedDisplayName } from '@/lib/displayNameCache'
@@ -173,6 +175,8 @@ export default function App() {
   // placeholder while this resolves, never persisted or shown as if it were the real target.
   const [goals, setGoals] = useState<Goals | null>(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
+  const quickSaving = useRef(false)
+  const [planEdit, setPlanEdit] = useState<{ latestWeightKg: number | null } | null>(null)
   const [theme, setTheme] = useState<Theme>('dark')
   const [accentColor, setAccentColor] = useState<AccentColor>('emerald')
   const [showSettings, setShowSettings] = useState(false)
@@ -185,10 +189,10 @@ export default function App() {
   // First-run tour: starts once, only on a settled Today screen (past splash and onboarding, no
   // capture flow or Settings open) and never again after it has been seen or skipped.
   useEffect(() => {
-    if (showTour || showHelp || showSplash || needsOnboarding || !goals) return
+    if (showTour || showHelp || showSplash || needsOnboarding || planEdit || !goals) return
     if (stage !== 'idle' || showSettings || activeTab !== 'today') return
     if (!hasSeenTour()) setShowTour(true)
-  }, [showTour, showHelp, showSplash, needsOnboarding, goals, stage, showSettings, activeTab])
+  }, [showTour, showHelp, showSplash, needsOnboarding, planEdit, goals, stage, showSettings, activeTab])
   // Logging always wins: if the user opens the log flow mid-tour, the tour ends.
   useEffect(() => {
     if (showTour && stage !== 'idle') endTour()
@@ -595,6 +599,8 @@ export default function App() {
       setStatusMessage('Not signed in to Supabase yet — cannot log this meal.')
       return
     }
+    if (quickSaving.current) return // a double tap while the first is still saving is one meal
+    quickSaving.current = true
     try {
       const savedMeal = await insertMeal(userId, null, items.map((it) => ({ ...it, id: uid() })))
       recordLoggedItems(items)
@@ -602,6 +608,8 @@ export default function App() {
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save meal to Supabase.')
+    } finally {
+      quickSaving.current = false
     }
   }
 
@@ -651,9 +659,24 @@ export default function App() {
     }
   }
 
+  /** Reopens setup with the old answers filled in, starting from the newest weight we know. Nothing changes until it is finished. */
+  async function openPlan() {
+    let latest: number | null = null
+    if (userId) {
+      const since = new Date(Date.now() - 180 * 86_400_000).toISOString()
+      // a slow or missing connection must not hold the screen: this device's own entries are enough
+      const remote = await Promise.race([listWeightLogsSince(userId, since).catch(() => []), new Promise<WeightLog[]>((r) => setTimeout(() => r([]), 1500))])
+      const all = mergeWeights(remote, localWeightsSince(userId, since))
+      latest = all.reduce<WeightLog | null>((a, b) => (!a || Date.parse(b.loggedAt) > Date.parse(a.loggedAt) ? b : a), null)?.weightKg ?? null
+    }
+    setShowSettings(false)
+    setPlanEdit({ latestWeightKg: latest })
+  }
+
   async function handleOnboardingComplete(newGoals: Goals, name: string) {
     setGoals(newGoals)
     setNeedsOnboarding(false)
+    setPlanEdit(null)
     if (name) updateDisplayName(name)
     if (userId) {
       try {
@@ -685,9 +708,9 @@ export default function App() {
   return (
     <>
       {showSplash && <Intro onDone={() => setShowSplash(false)} />}
-      {needsOnboarding ? (
+      {needsOnboarding || planEdit ? (
         <Suspense fallback={<ScreenFallback />}>
-          <OnboardingWizard onComplete={handleOnboardingComplete} />
+          <OnboardingWizard onComplete={handleOnboardingComplete} edit={!needsOnboarding && !!planEdit} latestWeightKg={planEdit?.latestWeightKg} onCancel={() => setPlanEdit(null)} />
         </Suspense>
       ) : (
         <div className={`relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-clip lg:max-w-5xl pb-[calc(7rem+env(safe-area-inset-bottom,0px))] text-text-primary`}>
@@ -730,6 +753,8 @@ export default function App() {
           onAvatarChange={setAvatarUrl}
           displayName={displayName}
           onDisplayNameChange={updateDisplayName}
+          goals={goals}
+          onChangePlan={openPlan}
           onOpenHelp={() => setShowHelp(true)}
           onReplayTour={() => {
             setShowSettings(false)

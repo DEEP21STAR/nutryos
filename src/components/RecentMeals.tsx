@@ -67,6 +67,8 @@ export function RecentMeals({
   const [history, setHistory] = useState<Meal[] | null>(null)
   const pressTimer = useRef<number | null>(null)
   const longPressed = useRef(false)
+  const from = useRef({ x: 0, y: 0 })
+  useEffect(() => () => { if (pressTimer.current) clearTimeout(pressTimer.current) }, [])
 
   useEffect(() => {
     if (!userId) return
@@ -89,26 +91,26 @@ export function RecentMeals({
 
   if (frequent.length === 0 && recent.length === 0) return null
 
-  function startPress(group: MealGroup) {
-    longPressed.current = false
-    pressTimer.current = window.setTimeout(() => {
-      longPressed.current = true
-      hapticTap()
-      onRepeatForEdit(group.items)
-    }, LONG_PRESS_MS)
+  function edit(group: MealGroup) {
+    cancelPress()
+    longPressed.current = true
+    hapticTap()
+    onRepeatForEdit(group.items)
   }
-  function endPress(group: MealGroup) {
-    if (pressTimer.current) clearTimeout(pressTimer.current)
-    if (!longPressed.current) {
-      hapticTap()
-      onQuickLog(group.items)
-    }
+  function startPress(group: MealGroup, e: React.PointerEvent) {
+    longPressed.current = false
+    cancelPress()
+    if (e.button) return
+    from.current = { x: e.clientX, y: e.clientY }
+    pressTimer.current = window.setTimeout(() => edit(group), LONG_PRESS_MS)
   }
   function cancelPress() {
     if (pressTimer.current) clearTimeout(pressTimer.current)
+    pressTimer.current = null
   }
 
-  function Row({ title, groups: rowGroups }: { title: string; groups: MealGroup[] }) {
+  // called, not rendered as a component: a component defined in here would be rebuilt on every render, losing scroll and focus
+  function row({ title, groups: rowGroups }: { title: string; groups: MealGroup[] }) {
     if (rowGroups.length === 0) return null
     return (
       <div className="flex flex-col gap-2">
@@ -117,12 +119,15 @@ export function RecentMeals({
           {rowGroups.map((g) => (
             <button
               key={g.key}
-              onMouseDown={() => startPress(g)}
-              onMouseUp={() => endPress(g)}
-              onMouseLeave={cancelPress}
-              onTouchStart={() => startPress(g)}
-              onTouchEnd={() => endPress(g)}
-              className="glass flex shrink-0 flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left transition active:scale-95"
+              // Logging happens on click only: the browser sends exactly one per tap or Enter, and none when the row was swiped.
+              onClick={() => { cancelPress(); if (longPressed.current) { longPressed.current = false; return } hapticTap(); onQuickLog(g.items) }}
+              onPointerDown={(e) => startPress(g, e)}
+              onPointerMove={(e) => { if (Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > 8) cancelPress() }}
+              onPointerUp={cancelPress}
+              onPointerLeave={cancelPress}
+              onPointerCancel={cancelPress}
+              onContextMenu={(e) => { e.preventDefault(); if (!longPressed.current) edit(g) }}
+              className="glass flex shrink-0 select-none flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left transition active:scale-95"
             >
               <span className="max-w-32 truncate text-caption font-medium text-text-primary">{g.label}</span>
               <span className="text-xs text-accent-health">{Math.round(g.calories)} kcal</span>
@@ -140,8 +145,8 @@ export function RecentMeals({
         <span className="text-body font-semibold">Quick log</span>
         <span className="text-caption text-text-tertiary">tap to repeat · hold to edit</span>
       </div>
-      <Row title="Frequent" groups={frequent} />
-      <Row title="Recent" groups={recent} />
+      {row({ title: 'Frequent', groups: frequent })}
+      {row({ title: 'Recent', groups: recent })}
     </div>
   )
 }
