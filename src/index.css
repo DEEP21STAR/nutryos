@@ -1257,3 +1257,7 @@ body,
 .ni-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ni-mirror { transform: scaleY(-1); margin-top: -0.35em; opacity: 0.3; pointer-events: none;
   -webkit-mask-image: linear-gradient(to top, #000 0, transparent 62%); mask-image: linear-gradient(to top, #000 0, transparent 62%); }
+
+/* Setup ruler */
+.ruler { scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
+.ruler::-webkit-scrollbar { display: none; }

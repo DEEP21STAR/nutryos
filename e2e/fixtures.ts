@@ -20,6 +20,8 @@ export const test = base.extend<Fixtures>({
         try {
           localStorage.setItem(tour, '1')
           localStorage.setItem(intro, '1')
+          // The film has its own spec. Headless browsers draw it in software, which starves every other test.
+          if (localStorage.getItem('nutryos.introStyle.v1') === null) localStorage.setItem('nutryos.introStyle.v1', 'classic')
         } catch {
           /* storage blocked */
         }

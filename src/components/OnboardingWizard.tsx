@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { TodayRing } from '@/components/TodayRing'
 import { saveFigureSex } from '@/lib/profileSex'
 import { saveBody } from '@/lib/profileBody'
+import { RulerDial } from '@/components/RulerDial'
+import { SetupRing } from '@/components/SetupRing'
+import { useEffects } from '@/lib/effects'
 import { LookPicker } from '@/components/LookPicker'
 import { calculateGoals, goalWasRaised, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
 import type { Goals } from '@/lib/types'
@@ -84,6 +87,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
     if (stepIndex > 0) setStepIndex(stepIndex - 1)
   }
 
+  const magic = useEffects() === 'magic'
   const canAdvance: Record<Step, boolean> = {
     welcome: true,
     // Skippable on purpose — WhetuFooter already falls back to "you" when this is blank, so a
@@ -99,6 +103,10 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
     goal: true,
     review: true,
   }
+
+  // name, sex, age, height, weight, target, activity, pace: how much of the plan is known
+  const known = [name.trim() !== '' || stepIndex > 1, sex !== null, canAdvance.age, canAdvance.height, canAdvance.weight, canAdvance.target, activityLevel !== null, stepIndex > STEPS.indexOf('activity')].filter(Boolean).length / 8
+  const ring = magic ? <SetupRing done={known} goals={canAdvance.age && canAdvance.height && canAdvance.weight && canAdvance.target ? computedGoals : null} /> : null
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-bg-primary text-text-primary">
@@ -138,7 +146,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
         )}
 
         {step === 'name' && (
-          <StepCard title="What should we call you?" subtitle="Shows up in the little signature at the bottom of your screen — totally optional.">
+          <StepCard ring={ring} title="What should we call you?" subtitle="Shows up in the little signature at the bottom of your screen — totally optional.">
             <input
               type="text"
               enterKeyHint="next"
@@ -156,7 +164,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
         )}
 
         {step === 'sex' && (
-          <StepCard title="Let's personalize your plan" subtitle="This helps us calculate your real daily energy needs — and colors the rest of setup just for you.">
+          <StepCard ring={ring} title="Let's personalize your plan" subtitle="This helps us calculate your real daily energy needs — and colors the rest of setup just for you.">
             <div className="grid grid-cols-2 gap-3">
               <ChoiceButton selected={sex === 'male'} onClick={() => setSex('male')} color={MALE_COLOR}>
                 Male
@@ -175,31 +183,31 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
         )}
 
         {step === 'age' && (
-          <StepCard title="How old are you?" subtitle="Metabolism shifts with age — this keeps your target accurate.">
-            <NumberField value={age} onChange={setAge} placeholder="Age" suffix="years" color={themeColor} />
+          <StepCard ring={ring} title="How old are you?" subtitle="Metabolism shifts with age — this keeps your target accurate.">
+            <NumberField value={age} onChange={setAge} placeholder="Age" suffix="years" color={themeColor} ruler={{ min: 13, max: 100, step: 1, start: 35 }} />
           </StepCard>
         )}
 
         {step === 'height' && (
-          <StepCard title="How tall are you?" subtitle="Used in the same formula as your doctor's BMR calculation.">
-            <NumberField value={heightCm} onChange={setHeightCm} placeholder="Height" suffix="cm" color={themeColor} />
+          <StepCard ring={ring} title="How tall are you?" subtitle="Used in the same formula as your doctor's BMR calculation.">
+            <NumberField value={heightCm} onChange={setHeightCm} placeholder="Height" suffix="cm" color={themeColor} ruler={{ min: 120, max: 220, step: 1, start: 170 }} />
           </StepCard>
         )}
 
         {step === 'weight' && (
-          <StepCard title="What's your current weight?" subtitle="Just an estimate is fine — you can always adjust later.">
-            <NumberField value={weightKg} onChange={setWeightKg} placeholder="Weight" suffix="kg" color={themeColor} />
+          <StepCard ring={ring} title="What's your current weight?" subtitle="Just an estimate is fine — you can always adjust later.">
+            <NumberField value={weightKg} onChange={setWeightKg} placeholder="Weight" suffix="kg" color={themeColor} ruler={{ min: 35, max: 220, step: 0.5, start: 75 }} />
           </StepCard>
         )}
 
         {step === 'target' && (
-          <StepCard title="What's your target weight?" subtitle="Same number as now is fine if you just want to maintain.">
-            <NumberField value={targetWeightKg} onChange={setTargetWeightKg} placeholder="Target weight" suffix="kg" color={themeColor} />
+          <StepCard ring={ring} title="What's your target weight?" subtitle="Same number as now is fine if you just want to maintain.">
+            <NumberField value={targetWeightKg} onChange={setTargetWeightKg} placeholder="Target weight" suffix="kg" color={themeColor} ruler={{ min: 35, max: 220, step: 0.5, start: canAdvance.weight ? weightNum : 75 }} />
           </StepCard>
         )}
 
         {step === 'activity' && (
-          <StepCard title="How active are you?" subtitle="Outside of intentional workouts — your typical week.">
+          <StepCard ring={ring} title="How active are you?" subtitle="Outside of intentional workouts — your typical week.">
             <div className="flex flex-col gap-2">
               {ACTIVITY_OPTIONS.map((opt) => (
                 <ChoiceButton key={opt.value} selected={activityLevel === opt.value} onClick={() => setActivityLevel(opt.value)} color={themeColor}>
@@ -215,6 +223,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
 
         {step === 'goal' && (
           <StepCard
+            ring={ring}
             title="How fast?"
             subtitle={
               impliedDirection === 'maintain'
@@ -270,7 +279,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
   )
 }
 
-function StepCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+function StepCard({ title, subtitle, children, ring }: { title: string; subtitle: string; children: React.ReactNode; ring?: React.ReactNode }) {
   return (
     <div className="glass-card flex flex-1 flex-col gap-5 p-5">
       <div>
@@ -278,6 +287,7 @@ function StepCard({ title, subtitle, children }: { title: string; subtitle: stri
         <p className="mt-1 text-caption text-text-tertiary">{subtitle}</p>
       </div>
       {children}
+      {ring}
     </div>
   )
 }
@@ -314,15 +324,19 @@ function NumberField({
   placeholder,
   suffix,
   color = 'var(--color-accent-health)',
+  ruler,
 }: {
   value: string
   onChange: (v: string) => void
   placeholder: string
   suffix: string
   color?: string
+  ruler: { min: number; max: number; step: number; start: number }
 }) {
   const [focused, setFocused] = useState(false)
+  const magic = useEffects() === 'magic'
   return (
+    <>
     <div
       className="flex items-center gap-2 rounded-xl border bg-bg-secondary px-4 py-3 transition-colors"
       style={{ borderColor: focused ? color : 'rgb(255 255 255 / 0.1)' }}
@@ -343,5 +357,7 @@ function NumberField({
       />
       <span className="text-caption text-text-tertiary">{suffix}</span>
     </div>
+    {magic && <RulerDial value={value} onChange={onChange} color={color} {...ruler} />}
+    </>
   )
 }

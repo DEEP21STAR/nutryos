@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { InputOrbButton } from '@/components/InputOrbButton'
 import { CaptureSheet, type PhotoConsent } from '@/components/CaptureSheet'
 import { CloudAiConsentSheet } from '@/components/CloudAiConsentSheet'
-import { TodayRing } from '@/components/TodayRing'
+import { DayRing } from '@/components/DayRing'
 import { isLoggedOn, mergeMeals, whatNextLine } from '@/lib/stats'
 import { HealthyScoreGauge } from '@/components/HealthyScoreGauge'
 import { StreakBanner } from '@/components/StreakBanner'
@@ -748,7 +748,7 @@ export default function App() {
         <div className="flex flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-4">
           <div className="today-hero-col flex min-w-0 flex-col">
           <div className="today-hero-ring">
-          <TodayRing totals={totals} goals={goals ?? DEFAULT_GOALS} caloriesBurned={caloriesBurned} />
+          <DayRing meals={meals} totals={totals} goals={goals ?? DEFAULT_GOALS} caloriesBurned={caloriesBurned} />
           </div>
           {goals && whatNextLine(totals, goals, caloriesBurned, meals.length) && (
             <p className="mx-auto mt-3 max-w-md px-4 text-center text-body text-text-secondary">

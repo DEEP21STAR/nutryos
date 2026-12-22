@@ -255,7 +255,7 @@ export function CinematicIntro({ full, onDone, onFail }: { full: boolean; onDone
       last = now
       t += Math.min(dt, 0.12) // keeps time down to about 8 frames a second
       // slower phones: fewer particles and a softer canvas after a fair sample
-      if (++frames <= 24) { busy += dt; if (frames === 24 && busy / 23 > 0.028) { count = Math.round(count * 0.5); dpr = 1 } }
+      if (++frames <= 24) { busy += dt; if (frames === 24 && busy / 23 > 0.028) { count = Math.round(count * (busy / 23 > 0.07 ? 0.2 : 0.5)); dpr = 1 } }
 
       const W = window.innerWidth, H = window.innerHeight
       const cw = Math.round(W * dpr), ch = Math.round(H * dpr)
