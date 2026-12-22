@@ -75,7 +75,7 @@ export function TabBar({ active, onChange, fab }: { active: TabKey; onChange: (t
             >
               <Icon active={isActive} />
               <span
-                className={cn('text-caption transition-colors', isActive ? 'font-semibold' : 'text-text-secondary')}
+                className={cn('text-caption transition-colors max-[359px]:text-[11px]', isActive ? 'font-semibold' : 'text-text-secondary')}
                 style={isActive ? { color: accent.color, textShadow: `0 0 8px ${accent.glow}` } : undefined}
               >
                 {label}

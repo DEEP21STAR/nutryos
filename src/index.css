@@ -1343,3 +1343,7 @@ body,
 @keyframes wsDawn { from { transform: translateY(70%); } }
 @media (max-height: 620px) { .ws-rail > section { padding-top: 70px; } .ws-big { font-size: 3.6rem; } .ws-art { height: 27vh; } }
 @media (prefers-reduced-motion: reduce) { .week-story[open], .here .ws-art i, .ws-sea svg { animation: none; } .ws-small, .ws-big, .ws-line, .ws-say, .ws-art { transform: none; } }
+
+/* Short phones: the setup ring shrinks so it stays above the buttons */
+@media (max-height: 700px) { .setup-ring { zoom: .72; } }
+@media (max-height: 600px) { .setup-ring { zoom: .5; } }

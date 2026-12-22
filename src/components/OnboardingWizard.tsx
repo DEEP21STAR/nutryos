@@ -353,7 +353,7 @@ function NumberField({
           if (e.key === 'Enter') e.currentTarget.blur()
         }}
         placeholder={placeholder}
-        className="flex-1 bg-transparent text-body text-text-primary outline-none placeholder:text-text-tertiary"
+        className="min-w-0 flex-1 bg-transparent text-body text-text-primary outline-none placeholder:text-text-tertiary"
       />
       <span className="text-caption text-text-tertiary">{suffix}</span>
     </div>

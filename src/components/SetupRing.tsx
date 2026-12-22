@@ -12,7 +12,7 @@ export function SetupRing({ done, goals }: { done: number; goals: Goals | null }
     { size: 88, w: 7, pct: fill(0, 0.22), color: MACRO_COLORS.carbs },
   ]
   return (
-    <div className="mt-auto grid place-items-center pb-1 pt-4" aria-hidden="true" data-testid="setup-ring">
+    <div className="setup-ring mt-auto grid place-items-center pb-1 pt-4" aria-hidden="true" data-testid="setup-ring">
       <div className="relative h-[216px] w-[216px]">
         {rings.map((r) => (
           <div key={r.size} className="absolute" style={{ inset: (216 - r.size) / 2 }}>

@@ -62,3 +62,21 @@ test('setup: the ruler fills nothing by itself, then agrees with the box both wa
   await expect.poll(() => page.locator('.ruler').evaluate((e) => Math.round(e.scrollLeft / 11) + 13)).toBe(62)
   await expect(age).toHaveValue('62')
 })
+
+test('on a small phone the unit stays inside its box, the ring clears the buttons, and every tab label fits', async ({ app: page, context }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await openToday(page)
+  const right = await page.locator('[data-tour="tabbar"] span').evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().right)))
+  expect(right).toBeLessThanOrEqual(320)
+  await context.route(/\/rest\/v1\/goals/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: r.request().headers().accept?.includes('object') ? 'null' : '[]' }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Skip' }).click()
+  const next = page.getByRole('button', { name: 'Continue' })
+  await next.click(); await next.click()
+  await page.getByRole('button', { name: 'Male', exact: true }).click()
+  await next.click(); await next.click()
+  const box = await page.getByPlaceholder('Age').evaluate((e) => ({ box: e.parentElement!.getBoundingClientRect().right, unit: e.nextElementSibling!.getBoundingClientRect().right }))
+  expect(box.unit).toBeLessThan(box.box)
+  const ring = (await page.getByTestId('setup-ring').boundingBox())!
+  expect(ring.y + ring.height).toBeLessThanOrEqual((await next.boundingBox())!.y)
+})
