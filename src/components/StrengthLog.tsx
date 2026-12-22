@@ -8,7 +8,8 @@ import { loadExerciseLibrary, searchExerciseLibrary, type LibraryExercise } from
 import { ExercisePhotoButton } from '@/components/ExercisePhotoButton'
 import { countPatternFor } from '@/lib/repCounter'
 import { RestBreath } from '@/components/RestBreath'
-import { useEffects } from '@/lib/effects'
+import { loadEffects, useEffects } from '@/lib/effects'
+import { play } from '@/lib/sounds'
 import { FigureSexPick, LiftFigure } from '@/components/LiftFigure'
 import { howToUrl } from '@/lib/gymStats'
 const MimiNotes = lazy(() => import('@/components/MimiNotes')) // large exercise data: loads only when a lift is shown
@@ -202,6 +203,7 @@ function SessionSheet({
           if (restTimer.current !== null) window.clearInterval(restTimer.current)
           restTimer.current = null
           hapticSuccess()
+          if (loadEffects() === 'magic') play('rest')
           return 0
         }
         return left - 1

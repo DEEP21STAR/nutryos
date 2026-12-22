@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Images, Zap, Palette, Snowflake, Crown, ShieldCheck, Download, FlaskConical, CircleHelp } from 'lucide-react'
 import { applyTheme, type Theme } from '@/lib/theme'
 import { saveEffects, useEffects } from '@/lib/effects'
+import { play, saveSounds, useSounds } from '@/lib/sounds'
 import { loadIntroStyle, requestIntro, saveIntroStyle, type IntroStyle } from '@/lib/introStyle'
 import { applyAccentColor, ACCENT_PRESETS, type AccentColor } from '@/lib/accentColor'
 import { AvatarPicker } from '@/components/AvatarPicker'
@@ -69,6 +70,7 @@ export function SettingsPanel({
   onReplayTour,
 }: SettingsPanelProps) {
   const effects = useEffects()
+  const sounds = useSounds()
   const [introStyle, setIntroStyle] = useState<IntroStyle>(loadIntroStyle)
   const [checkState, setCheckState] = useState<'idle' | 'checking' | 'up-to-date'>('idle')
   const [nameInput, setNameInput] = useState(displayName ?? '')
@@ -268,6 +270,23 @@ export function SettingsPanel({
                 }`}
               >
                 {opt}
+              </button>
+            ))}
+          </div>
+
+          <h4 className="mt-5 text-body font-semibold">Sounds</h4>
+          <p className="mb-2 mt-1 text-caption text-text-tertiary">Water pouring, meals landing, the opening chime. Off silences all of them.</p>
+          <div className="mb-5 grid grid-cols-2 gap-2" role="group" aria-label="Sounds">
+            {[true, false].map((on) => (
+              <button
+                key={String(on)}
+                aria-pressed={sounds === on}
+                onClick={() => { saveSounds(on); if (on) play('land') }}
+                className={`rounded-xl border px-4 py-3 text-body transition-colors ${
+                  sounds === on ? 'border-accent-health bg-accent-health/10 text-text-primary' : 'border-white/10 bg-bg-secondary text-text-secondary'
+                }`}
+              >
+                {on ? 'On' : 'Off'}
               </button>
             ))}
           </div>

@@ -82,7 +82,8 @@ import { parseFoodTextPrivate } from '@/lib/privateTextParser'
 import { applyFixOps, planFix } from '@/lib/fixIt'
 import { loadCuratedFoods } from '@/lib/curatedFoods'
 import { fireConfetti } from '@/lib/confetti'
-import { loadEffects, useEffects } from '@/lib/effects'
+import { landingDelay, loadEffects, useEffects } from '@/lib/effects'
+import { play } from '@/lib/sounds'
 import { playMealLight } from '@/lib/mealLight'
 import { prefersReducedMotion } from '@/lib/utils'
 import { playScanSuccessPing } from '@/lib/chime'
@@ -586,7 +587,7 @@ export default function App() {
   function celebrateMeal(meal: Meal) {
     if (loadEffects() === 'classic' || prefersReducedMotion()) { fireConfetti(); hapticCelebrate(); return }
     if (activeTab === 'today') window.scrollTo({ top: 0, behavior: 'smooth' }) // so the ring is there to receive it
-    playMealLight(sumMacros(meal.items), hapticCelebrate)
+    playMealLight(sumMacros(meal.items), () => { hapticCelebrate(); play('seal'); play('land', landingDelay()) })
   }
 
   async function handleQuickLog(items: FoodItem[]) {
@@ -805,7 +806,7 @@ export default function App() {
               honest empty state). */}
           {userId && (
             <Suspense fallback={null}>
-              <WeeklyReviewCard userId={userId} goals={goals ?? DEFAULT_GOALS} />
+              <WeeklyReviewCard userId={userId} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
             </Suspense>
           )}
           <Suspense fallback={<ScreenFallback />}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { Play, Sparkles } from 'lucide-react'
 import { listMealsSince } from '@/lib/mealsRepo'
 import { lastNDaysCalorieTotals } from '@/lib/stats'
 import { listWeightLogsSince, type WeightLog } from '@/lib/weightRepo'
@@ -7,12 +7,18 @@ import { localWeightsSince, mergeWeights } from '@/lib/weightLocal'
 import { loadWeekGoal, sessionsThisWeek } from '@/lib/gymStats'
 import { loadSessions } from '@/lib/strength'
 import { weeklyReview } from '@/lib/weeklyReview'
+import { useEffects } from '@/lib/effects'
+import { getWaterHistory } from '@/lib/waterTracking'
+import { weekStory, type WeekStoryData } from '@/lib/weekStory'
+import { WeekStory } from '@/components/WeekStory'
 import type { Goals, Meal } from '@/lib/types'
 
 const TONE: Record<'good' | 'neutral' | 'nudge', string> = { good: '#34d399', neutral: '#10d8ff', nudge: '#ffb800' }
 
 /** One short review of the last week: food, weight and training, with a single suggestion. Reads this account's own data only. */
-export function WeeklyReviewCard({ userId, goals }: { userId: string; goals: Goals }) {
+export function WeeklyReviewCard({ userId, goals, displayName }: { userId: string; goals: Goals; displayName?: string | null }) {
+  const magic = useEffects() === 'magic'
+  const [story, setStory] = useState<WeekStoryData | null>(null)
   const [meals, setMeals] = useState<Meal[] | null>(null)
   const [weights, setWeights] = useState<WeightLog[]>([])
   useEffect(() => {
@@ -40,6 +46,8 @@ export function WeeklyReviewCard({ userId, goals }: { userId: string; goals: Goa
   }, [meals, weights, goals, userId])
 
   if (!review) return null
+  const build = () => weekStory(meals ?? [], goals, loadSessions(userId), getWaterHistory())
+  const playable = build() ? build : null
   const accent = TONE[review.tone]
   return (
     <section aria-label="Weekly review" className="glass-card mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-2 p-4" data-testid="weekly-review" style={{ boxShadow: `inset 3px 0 0 ${accent}` }}>
@@ -50,6 +58,10 @@ export function WeeklyReviewCard({ userId, goals }: { userId: string; goals: Goa
       <h2 className="text-base font-semibold text-text-primary" data-testid="weekly-review-headline">{review.headline}</h2>
       <ul className="flex flex-col gap-1 text-sm text-text-secondary">{review.lines.map((l) => <li key={l}>{l}</li>)}</ul>
       <p className="rounded-xl px-3 py-2 text-sm text-text-primary" style={{ background: `color-mix(in oklab, ${accent} 14%, transparent)` }}><b>One thing to try:</b> {review.suggestion}</p>
+      {magic && playable && (
+        <button type="button" onClick={() => setStory(playable())} className="flex min-h-12 items-center justify-center gap-2 rounded-full text-body font-semibold" style={{ background: accent, color: '#08080c' }}><Play size={16} fill="currentColor" aria-hidden="true" /> Play my week</button>
+      )}
+      {story && <WeekStory week={story} suggestion={review.suggestion} name={displayName} onClose={() => setStory(null)} />}
     </section>
   )
 }

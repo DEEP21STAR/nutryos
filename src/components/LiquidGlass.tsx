@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { COLS, isStill, newLiquid, splash, step } from '@/lib/liquid'
+import { startPour } from '@/lib/sounds'
 import { hapticTap } from '@/lib/haptics'
 
 // Glass drawn in a 72 x 96 box, with room above for the pour and at the sides for splashes.
@@ -33,6 +34,7 @@ export function LiquidGlass({ ml, goal, onPour, onPouring }: { ml: number; goal:
     const drops: { x: number; y: number; vx: number; vy: number; r: number }[] = []
     const bubbles: { x: number; y: number; r: number; s: number }[] = []
     let raf = 0, last = 0, left = 0, tilt = 0, phone = 0, stream = 0, streamUntil = 0, poured = 0, holding = false
+    let water: ReturnType<typeof startPour> | null = null
     let press: { id: number; x: number; y: number; moved: boolean; timer: number } | null = null
 
     const surface = (x: number) => { // y of the water at x (0..72)
@@ -88,6 +90,7 @@ export function LiquidGlass({ ml, goal, onPour, onPouring }: { ml: number; goal:
         poured = Math.min(1500, poured + dt * 170)
         if (Math.floor(poured / 50) !== was) hapticTap()
         live.current.onPouring(Math.round(poured / 10) * 10)
+        water?.(target)
       }
       stream += ((pouring ? 1 : 0) - stream) * Math.min(1, dt * 12)
       if (stream > 0.4) {
@@ -111,7 +114,7 @@ export function LiquidGlass({ ml, goal, onPour, onPouring }: { ml: number; goal:
     }
     const down = (e: PointerEvent) => {
       if (e.button) return
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, timer: window.setTimeout(() => { if (press && !press.moved) { holding = true; hapticTap() } }, 280) }
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, timer: window.setTimeout(() => { if (press && !press.moved) { holding = true; hapticTap(); water = startPour() } }, 280) }
       canvas.setPointerCapture(e.pointerId)
       if (!still) start()
     }
@@ -126,6 +129,7 @@ export function LiquidGlass({ ml, goal, onPour, onPouring }: { ml: number; goal:
       clearTimeout(press.timer); press = null; tilt = 0
       if (!holding) return
       holding = false
+      water?.(null); water = null
       const amount = Math.round(poured / 10) * 10
       live.current.onPouring(0)
       if (amount > 0) live.current.onPour(amount)
@@ -149,7 +153,7 @@ export function LiquidGlass({ ml, goal, onPour, onPouring }: { ml: number; goal:
     canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', cancel); canvas.addEventListener('contextmenu', noMenu)
     if (!still) window.addEventListener('deviceorientation', lean)
     return () => {
-      cancelAnimationFrame(raf); eye.disconnect(); if (press) clearTimeout(press.timer)
+      cancelAnimationFrame(raf); eye.disconnect(); if (press) clearTimeout(press.timer); water?.(null)
       wake.current = () => {}
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', end); canvas.removeEventListener('pointercancel', cancel); canvas.removeEventListener('contextmenu', noMenu)

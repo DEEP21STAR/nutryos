@@ -3,6 +3,7 @@ import { Play } from 'lucide-react'
 import { TodayRing } from '@/components/TodayRing'
 import { byTime, followTurn, totalsAfter, turnOf } from '@/lib/dayReplay'
 import { useEffects } from '@/lib/effects'
+import { playNote } from '@/lib/sounds'
 import { hapticTap } from '@/lib/haptics'
 import type { Goals, MacroTotals, Meal } from '@/lib/types'
 
@@ -30,7 +31,7 @@ export function DayRing({ meals, totals, goals, caloriesBurned }: { meals: Meal[
     const t = setInterval(() => {
       k++
       if (k > n) { clearInterval(t); setPlaying(false); setShown(null); return }
-      setShown(k); setTurn(k / n); hapticTap()
+      setShown(k); setTurn(k / n); hapticTap(); playNote(k - 1)
     }, BEAT)
     return () => clearInterval(t)
   }, [playing, n])
@@ -40,7 +41,7 @@ export function DayRing({ meals, totals, goals, caloriesBurned }: { meals: Meal[
   const show = (at: number) => {
     setTurn(at)
     const k = Math.round(at * n)
-    if (k !== shown) { setShown(k); hapticTap() }
+    if (k !== shown) { setShown(k); hapticTap(); if (k > 0) playNote(k - 1) }
   }
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
     const box = e.currentTarget.getBoundingClientRect(), dx = e.clientX - box.left - box.width / 2, dy = e.clientY - box.top - box.height / 2

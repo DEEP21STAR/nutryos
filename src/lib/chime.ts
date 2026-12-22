@@ -1,3 +1,5 @@
+import { soundsOn } from '@/lib/sounds'
+
 /**
  * Original brand audio, synthesized directly via the Web Audio API rather than sourcing
  * third-party sound files — no licensing question, nothing to ship as an asset.
@@ -8,6 +10,7 @@
  * browser/platform — every function here fails silently rather than throwing if audio is blocked.
  */
 function newAudioContext(): AudioContext | null {
+  if (!soundsOn()) return null
   try {
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     const ctx = new Ctor()

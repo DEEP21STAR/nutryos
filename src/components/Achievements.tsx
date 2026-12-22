@@ -5,6 +5,7 @@ import { computeBadges, getNewlyEarnedBadges, type Badge } from '@/lib/achieveme
 import { cn } from '@/lib/utils'
 import { fireConfetti, fireStreakConfetti, fireBullseyeConfetti } from '@/lib/confetti'
 import { hapticCelebrate, hapticTap } from '@/lib/haptics'
+import { play } from '@/lib/sounds'
 import { loadEffects, useEffects } from '@/lib/effects'
 import { MilestoneShareCard } from '@/components/MilestoneShareCard'
 
@@ -70,7 +71,7 @@ export function Achievements({ meals, goals, displayName, historyReady = true }:
             badge={badge}
             onUnwrap={magic && badge.earned && wrapped.includes(badge.id) ? () => {
               const ids = wrapped.filter((id) => id !== badge.id)
-              saveWrapped(ids); setWrapped(ids); celebrate([badge])
+              saveWrapped(ids); setWrapped(ids); celebrate([badge]); play('unwrap')
             } : undefined}
             onShare={
               badge.earned
