@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { Droplet } from 'lucide-react'
 import { addWaterMl, getTodayWaterMl, WATER_GOAL_ML } from '@/lib/waterTracking'
 import { hapticTap } from '@/lib/haptics'
+import { useEffects } from '@/lib/effects'
+import { LiquidGlass } from '@/components/LiquidGlass'
 
 const WATER_COLOR = '#60a5fa'
 const QUICK_ADD = [
@@ -24,9 +26,19 @@ export function WaterTracker() {
   }, [])
   const pct = Math.min(100, (ml / WATER_GOAL_ML) * 100)
 
+  const effects = useEffects()
+  const [pouring, setPouring] = useState(0) // ml in the air while the glass is held
+  const [undo, setUndo] = useState(0)
+  useEffect(() => {
+    if (!undo) return
+    const t = setTimeout(() => setUndo(0), 8000)
+    return () => clearTimeout(t)
+  }, [undo, ml])
+
   function handleAdd(amount: number) {
     hapticTap()
     setMl(addWaterMl(amount))
+    setUndo(amount)
   }
 
   const glasses = Math.max(0, Math.ceil((WATER_GOAL_ML - ml) / 250))
@@ -38,15 +50,15 @@ export function WaterTracker() {
           <span className="text-body font-semibold">Water</span>
         </div>
         <span className="text-caption text-text-tertiary">
-          {(ml / 1000).toFixed(1)}L / {(WATER_GOAL_ML / 1000).toFixed(1)}L
+          {((ml + pouring) / 1000).toFixed(effects === 'magic' ? 2 : 1)}L / {(WATER_GOAL_ML / 1000).toFixed(1)}L
         </span>
       </div>
 
       <div className="flex items-center gap-4">
-        <WaterGlass pct={pct} ml={ml} goal={WATER_GOAL_ML} />
+        {effects === 'magic' ? <LiquidGlass ml={ml} goal={WATER_GOAL_ML} onPour={handleAdd} onPouring={setPouring} /> : <WaterGlass pct={pct} ml={ml} goal={WATER_GOAL_ML} />}
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <p className="text-body text-text-secondary" aria-live="polite">
-            {pct >= 100 ? 'Goal reached. Nice work.' : ml === 0 ? 'Start with a glass.' : `${glasses} ${glasses === 1 ? 'glass' : 'glasses'} to go.`}
+            {pouring > 0 ? `Pouring ${pouring} ml` : pct >= 100 ? 'Goal reached. Nice work.' : ml === 0 ? 'Start with a glass.' : `${glasses} ${glasses === 1 ? 'glass' : 'glasses'} to go.`}
           </p>
           <div className="flex gap-2">
             {QUICK_ADD.map((q) => (
@@ -60,6 +72,13 @@ export function WaterTracker() {
               </button>
             ))}
           </div>
+          {(undo > 0 || effects === 'magic') && (
+            <div className="flex min-h-6 items-center text-caption text-text-tertiary">
+              {undo > 0 ? (
+                <button onClick={() => { setMl(addWaterMl(-undo)); setUndo(0) }} className="-my-2 min-h-11 font-semibold underline" style={{ color: ink(WATER_COLOR) }}>Undo {undo} ml</button>
+              ) : 'Hold the glass to pour. Drag to tip it.'}
+            </div>
+          )}
         </div>
       </div>
     </div>

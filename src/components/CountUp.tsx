@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { prefersReducedMotion } from '@/lib/utils'
+import { landingDelay } from '@/lib/effects'
 
 interface CountUpProps {
   value: number
@@ -44,6 +45,7 @@ export function CountUp({ value, prefix = '', decimals = 2, className, duration 
     const reduceMotion = prefersReducedMotion()
     const tween = gsap.to(obj, {
       v: value,
+      delay: hasMounted.current ? landingDelay() : 0,
       duration: reduceMotion ? 0 : duration,
       ease: 'power2.out',
       onUpdate: () => setDisplay(obj.v),

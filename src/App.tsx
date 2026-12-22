@@ -81,6 +81,9 @@ import { parseFoodTextPrivate } from '@/lib/privateTextParser'
 import { applyFixOps, planFix } from '@/lib/fixIt'
 import { loadCuratedFoods } from '@/lib/curatedFoods'
 import { fireConfetti } from '@/lib/confetti'
+import { loadEffects } from '@/lib/effects'
+import { playMealLight } from '@/lib/mealLight'
+import { prefersReducedMotion } from '@/lib/utils'
 import { playScanSuccessPing } from '@/lib/chime'
 import { hapticSuccess, hapticCelebrate } from '@/lib/haptics'
 import { ensureAuthenticated } from '@/lib/auth'
@@ -577,6 +580,13 @@ export default function App() {
    * explicit "effortless" priority for a meal someone's already logged (and edited/confirmed)
    * before. Same real insert + state-update + celebration as handleConfirm, just skipping the
    * confirm screen this one time since there's nothing new to confirm. */
+  /** The finish of every logged meal: the seal and its light, or the original confetti. Called before the totals change. */
+  function celebrateMeal(meal: Meal) {
+    if (loadEffects() === 'classic' || prefersReducedMotion()) { fireConfetti(); hapticCelebrate(); return }
+    if (activeTab === 'today') window.scrollTo({ top: 0, behavior: 'smooth' }) // so the ring is there to receive it
+    playMealLight(sumMacros(meal.items), hapticCelebrate)
+  }
+
   async function handleQuickLog(items: FoodItem[]) {
     if (!userId) {
       setStatusMessage('Not signed in to Supabase yet — cannot log this meal.')
@@ -585,9 +595,8 @@ export default function App() {
     try {
       const savedMeal = await insertMeal(userId, null, items.map((it) => ({ ...it, id: uid() })))
       recordLoggedItems(items)
+      celebrateMeal(savedMeal)
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
-      fireConfetti()
-      hapticCelebrate()
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save meal to Supabase.')
     }
@@ -625,10 +634,9 @@ export default function App() {
         restaurantName: draft.restaurantName,
       })
       recordLoggedItems(draft.items)
+      celebrateMeal(savedMeal)
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
       setStatusMessage(null)
-      fireConfetti()
-      hapticCelebrate()
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Failed to save meal to Supabase.')
     } finally {

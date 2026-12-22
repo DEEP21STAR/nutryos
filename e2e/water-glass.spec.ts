@@ -2,7 +2,7 @@ import { test, expect, openToday } from './fixtures'
 
 // The water widget is a glass that fills with the real progress; the wave and bubbles are decoration.
 test.beforeEach(async ({ app }) => {
-  await app.addInitScript(() => { try { localStorage.removeItem('nutrios.water.v1') } catch { /* ignore */ } })
+  await app.addInitScript(() => { try { localStorage.removeItem('nutrios.water.v1'); localStorage.setItem('nutryos.effects.v1', 'classic') } catch { /* ignore */ } })
 })
 
 test('the glass is a progress bar that rises with each add, and says how many glasses are left', async ({ app }) => {
@@ -32,7 +32,7 @@ test('the wave and bubbles run normally and stop with reduced motion', async ({ 
   const page = await ctx.newPage()
   const { mockBackend, blockRealtime } = await import('./support/mockSupabase')
   await mockBackend(ctx); await blockRealtime(page)
-  await page.addInitScript(() => { try { localStorage.setItem('nutryos:tour-seen:v1', '1'); localStorage.setItem('nutrios.introSeen.v1', '1'); localStorage.setItem('nutrios.water.v1', JSON.stringify({ date: new Date().toISOString().slice(0, 10), ml: 500 })) } catch { /* ignore */ } })
+  await page.addInitScript(() => { try { localStorage.setItem('nutryos:tour-seen:v1', '1'); localStorage.setItem('nutrios.introSeen.v1', '1'); localStorage.setItem('nutryos.effects.v1', 'classic'); localStorage.setItem('nutrios.water.v1', JSON.stringify({ date: new Date().toISOString().slice(0, 10), ml: 500 })) } catch { /* ignore */ } })
   await page.goto('./')
   await page.getByRole('button', { name: 'Skip' }).click({ timeout: 4000 }).catch(() => {}) // the splash can already be gone under reduced motion
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible()

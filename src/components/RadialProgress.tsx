@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import gsap from 'gsap'
 import { cn, prefersReducedMotion } from '@/lib/utils'
+import { landingDelay } from '@/lib/effects'
 
 /**
  * NUTRYOS "Fluid Ring" — real SVG arc (stroke-dasharray/dashoffset), GSAP
@@ -73,8 +74,9 @@ export function RadialProgress({
       // A real update (a meal just logged) — eases from wherever the ring
       // currently sits, not a fresh fromTo, so it visibly GROWS rather than
       // resetting and refilling.
-      gsap.to(el, { strokeDashoffset: dashOffset, duration: 0.9, ease: 'power2.out' })
-      if (capEl) gsap.to(capEl, { rotation: angle, svgOrigin: pivot, duration: 0.9, ease: 'power2.out' })
+      const delay = landingDelay() // a logged meal's light is still flying
+      gsap.to(el, { strokeDashoffset: dashOffset, delay, duration: 0.9, ease: 'power2.out' })
+      if (capEl) gsap.to(capEl, { rotation: angle, svgOrigin: pivot, delay, duration: 0.9, ease: 'power2.out' })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dashOffset, angle])

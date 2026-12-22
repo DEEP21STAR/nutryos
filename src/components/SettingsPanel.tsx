@@ -3,6 +3,7 @@ import { LookSettings } from '@/components/LookPicker'
 import { useEffect, useState } from 'react'
 import { Images, Zap, Palette, Snowflake, Crown, ShieldCheck, Download, FlaskConical, CircleHelp } from 'lucide-react'
 import { applyTheme, type Theme } from '@/lib/theme'
+import { saveEffects, useEffects } from '@/lib/effects'
 import { loadIntroStyle, requestIntro, saveIntroStyle, type IntroStyle } from '@/lib/introStyle'
 import { applyAccentColor, ACCENT_PRESETS, type AccentColor } from '@/lib/accentColor'
 import { AvatarPicker } from '@/components/AvatarPicker'
@@ -67,6 +68,7 @@ export function SettingsPanel({
   onOpenHelp,
   onReplayTour,
 }: SettingsPanelProps) {
+  const effects = useEffects()
   const [introStyle, setIntroStyle] = useState<IntroStyle>(loadIntroStyle)
   const [checkState, setCheckState] = useState<'idle' | 'checking' | 'up-to-date'>('idle')
   const [nameInput, setNameInput] = useState(displayName ?? '')
@@ -252,6 +254,23 @@ export function SettingsPanel({
             ))}
           </div>
           <button onClick={requestIntro} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 px-4 py-2 text-body font-semibold text-text-primary">Play it now</button>
+
+          <h4 className="mt-5 text-body font-semibold">Effects</h4>
+          <p className="mb-2 mt-1 text-caption text-text-tertiary">Magic: liquid water, and meals that fly into your ring as light. Classic: the original look.</p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Effects">
+            {(['magic', 'classic'] as const).map((opt) => (
+              <button
+                key={opt}
+                aria-pressed={effects === opt}
+                onClick={() => { saveEffects(opt); flashToast(`${opt === 'magic' ? 'Magic' : 'Classic'} effects saved`) }}
+                className={`rounded-xl border px-4 py-3 text-body capitalize transition-colors ${
+                  effects === opt ? 'border-accent-health bg-accent-health/10 text-text-primary' : 'border-white/10 bg-bg-secondary text-text-secondary'
+                }`}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
 
           <div className="flex flex-col gap-2">
             <span className="text-caption text-text-tertiary">Accent color</span>
