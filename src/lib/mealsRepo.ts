@@ -51,11 +51,14 @@ function rowToMeal(row: MealRow): Meal {
  * throws normally. The caller (App.tsx) gets a real Meal back either way; it just won't have
  * survived to the DB with the eating-out tag until the migration is applied.
  */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 export async function insertMeal(
   userId: string,
   photoBlob: Blob | null,
   items: FoodItem[],
-  meta?: { isEatingOut?: boolean; restaurantName?: string },
+  /** `id`: the same for every try at one meal, so a retry after a lost reply can never store it twice. */
+  meta?: { id?: string; isEatingOut?: boolean; restaurantName?: string },
 ): Promise<Meal> {
   const photoUrl = photoBlob ? await uploadMealPhoto(photoBlob, userId) : null
   const totals = sumMacros(items)
@@ -73,18 +76,25 @@ export async function insertMeal(
     ? { is_eating_out: true, restaurant_name: meta.restaurantName?.trim() || null }
     : {}
 
-  let { data, error } = await supabase
-    .from('meals')
-    .insert({ ...basePayload, ...eatingOutFields })
-    .select()
-    .single<MealRow>()
+  // Only a real UUID fits the column (uid() falls back to something shorter on plain http).
+  let own: { id?: string } = meta?.id && UUID.test(meta.id) ? { id: meta.id } : {}
+  /** Stores the row. If an earlier try already got through, that row is brought up to date instead. */
+  const store = async (fields: object) => {
+    const first = await supabase.from('meals').insert({ ...own, ...fields }).select().single<MealRow>()
+    if (!own.id || !first.error) return first
+    if (first.error.code === '23505') return supabase.from('meals').update(fields).eq('id', own.id).select().single<MealRow>()
+    if (first.error.code === '42501') { own = {}; return supabase.from('meals').insert(fields).select().single<MealRow>() }
+    return first
+  }
+
+  let { data, error } = await store({ ...basePayload, ...eatingOutFields })
 
   if (error && Object.keys(eatingOutFields).length > 0 && isMissingColumnError(error)) {
     console.warn(
       '[mealsRepo] is_eating_out/restaurant_name column(s) not found — run supabase/migrations/0002_eating_out.sql. ' +
         'Retrying this insert without them (meal will still save, just without the eating-out tag persisted).',
     )
-    ;({ data, error } = await supabase.from('meals').insert(basePayload).select().single<MealRow>())
+    ;({ data, error } = await store(basePayload))
     if (!error && data) {
       // Column doesn't exist server-side yet, but the caller still asked for the tag — keep it
       // in the returned in-memory Meal so the current session's UI (ConfirmLog/MealTimeline)

@@ -185,6 +185,9 @@ export default function App() {
   const [goals, setGoals] = useState<Goals | null>(null)
   const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const quickSaving = useRef(false)
+  // One id per meal, kept across retries, so a save whose reply was lost is never stored twice.
+  const draftMealId = useRef<string | null>(null)
+  const failedQuick = useRef<{ key: string; id: string; at: number } | null>(null)
   const [planEdit, setPlanEdit] = useState<{ latestWeightKg: number | null } | null>(null)
   const [theme, setTheme] = useState<Theme>('dark')
   const [accentColor, setAccentColor] = useState<AccentColor>('emerald')
@@ -610,13 +613,18 @@ export default function App() {
     }
     if (quickSaving.current) return // a double tap while the first is still saving is one meal
     quickSaving.current = true
+    const key = items.map((i) => `${i.name}|${i.estimatedGrams}`).join()
+    const f = failedQuick.current
+    const id = f && f.key === key && Date.now() - f.at < 10 * 60_000 ? f.id : uid()
     try {
-      const savedMeal = await insertMeal(userId, null, items.map((it) => ({ ...it, id: uid() })))
+      const savedMeal = await insertMeal(userId, null, items.map((it) => ({ ...it, id: uid() })), { id })
+      failedQuick.current = null
       setStatusMessage(null)
       recordLoggedItems(items)
       celebrateMeal(savedMeal)
-      setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
+      setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev.map((m) => (m.id === savedMeal.id ? savedMeal : m)) : [...prev, savedMeal]))
     } catch (err) {
+      failedQuick.current = { key, id, at: Date.now() }
       setStatusMessage(/fetch|network|load failed/i.test(err instanceof Error ? err.message : '') ? 'No connection, so that meal was not saved. Please try again.' : 'That meal could not be saved. Please try again.')
       window.scrollTo({ top: 0, behavior: 'smooth' }) // the message sits at the top of the page
     } finally {
@@ -651,14 +659,16 @@ export default function App() {
     }
     setSaveError(null)
     setStage('logging')
+    draftMealId.current ??= uid()
     try {
       const savedMeal = await insertMeal(userId, capturedPhoto?.blob ?? null, draft.items, {
+        id: draftMealId.current,
         isEatingOut: draft.isEatingOut,
         restaurantName: draft.restaurantName,
       })
       recordLoggedItems(draft.items)
       celebrateMeal(savedMeal)
-      setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
+      setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev.map((m) => (m.id === savedMeal.id ? savedMeal : m)) : [...prev, savedMeal]))
       setStatusMessage(null)
     } catch (err) {
       // keep the photo and every edit: go back to the same screen instead of throwing the meal away
@@ -671,6 +681,7 @@ export default function App() {
       return
     }
     saveFailed.current = false
+    draftMealId.current = null
     setStage('idle')
     setCapturedPhoto(null)
     setDraftItems([])
@@ -977,6 +988,7 @@ export default function App() {
           onCancel={() => {
             setSaveError(null)
             saveFailed.current = false
+            draftMealId.current = null
             setStage('idle')
             setCapturedPhoto(null)
             setDraftItems([])

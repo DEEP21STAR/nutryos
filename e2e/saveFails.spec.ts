@@ -52,3 +52,43 @@ test('a Quick log that cannot be saved says so where it can be seen, and works o
   await expect.poll(() => saved).toEqual(['Porridge'])
   await expect(note).toBeHidden()
 })
+
+/** A small stand-in for the meals table that refuses a repeated id, as the real one does. The first reply can be lost after the row is stored. */
+test('a reply lost after the meal was stored never makes a second copy, and an edit before the retry is kept', async ({ app: page, context }) => {
+  type Row = { id: string; items: { name: string; estimatedGrams: number }[] }
+  const table = new Map<string, Row>()
+  let loseReply = true, n = 0
+  await context.route(/\/rest\/v1\/meals/, async (r) => {
+    const q = r.request(), send = (status: number, body: unknown) => r.fulfill({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) })
+    if (q.method() === 'PATCH') {
+      const id = /id=eq\.([^&]+)/.exec(q.url())![1], row = { ...table.get(id)!, ...q.postDataJSON() }
+      table.set(id, row); return send(200, row)
+    }
+    if (q.method() !== 'POST') return send(200, [])
+    const b = q.postDataJSON(), id = b.id ?? `made-${++n}`
+    if (table.has(id)) return send(409, { code: '23505', message: 'duplicate key value violates unique constraint "meals_pkey"' })
+    const row = { photo_url: null, logged_at: new Date().toISOString(), ...b, id }
+    table.set(id, row)
+    if (loseReply) { loseReply = false; return r.abort('connectionreset') }
+    return send(201, row)
+  })
+  await typeAndSend(page, 'one banana')
+  const log = page.getByRole('button', { name: 'Log this meal' })
+  await log.click()
+  await expect(page.getByTestId('save-problem')).toBeVisible({ timeout: 20_000 })
+  expect(table.size).toBe(1)
+  const grams = page.getByTestId('portion-input').first()
+  await grams.fill('155'); await grams.blur()
+  await log.click()
+  await expect(page.getByRole('heading', { name: 'Confirm meal' })).toBeHidden()
+  await page.waitForTimeout(800)
+  expect([...table.values()].map((m) => m.items[0].estimatedGrams)).toEqual([155])
+
+  // the next meal is a new one, not an update of the last
+  await page.locator('[data-tour="orb"] button').click({ force: true })
+  await page.getByRole('button', { name: 'Type it', exact: true }).click()
+  await page.getByRole('textbox').fill('one banana')
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await log.click()
+  await expect.poll(() => table.size, { timeout: 20_000 }).toBe(2)
+})
