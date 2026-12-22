@@ -1,3 +1,4 @@
+import { ink } from '@/lib/ink'
 import { useEffect, useState } from 'react'
 import { Flame, Share2 } from 'lucide-react'
 import { WORKOUT_TYPES, estimateCaloriesBurned } from '@/lib/workouts'
@@ -72,7 +73,7 @@ export function WorkoutTracker({
       <div className="glass-card card-tone card-tone-energy mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-2 p-3">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
-            <Flame size={18} style={{ color: WORKOUT_COLOR, filter: `drop-shadow(0 0 5px ${WORKOUT_COLOR})` }} />
+            <Flame size={18} style={{ color: ink(WORKOUT_COLOR), filter: `drop-shadow(0 0 5px ${WORKOUT_COLOR})` }} />
             <div className="min-w-0">
               <span className="block text-body font-semibold">Workouts</span>
               <span className="block text-caption text-text-tertiary">{totalBurned > 0 ? `${totalBurned} kcal burned` : 'None today'}</span>
@@ -84,7 +85,7 @@ export function WorkoutTracker({
               setShowForm(true)
             }}
             className="min-h-11 shrink-0 rounded-xl border px-3 py-2 text-caption font-semibold transition active:scale-95"
-            style={{ borderColor: `${WORKOUT_COLOR}66`, backgroundColor: `${WORKOUT_COLOR}1a`, color: WORKOUT_COLOR }}
+            style={{ borderColor: `${WORKOUT_COLOR}66`, backgroundColor: `${WORKOUT_COLOR}1a`, color: ink(WORKOUT_COLOR) }}
           >
             + Log a workout
           </button>
@@ -98,14 +99,14 @@ export function WorkoutTracker({
                   {WORKOUT_TYPES.find((t) => t.id === w.workoutType)?.label ?? w.workoutType} · {w.durationMin} min
                 </span>
                 <span className="flex items-center gap-2">
-                  <span style={{ color: WORKOUT_COLOR }}>{w.caloriesBurned} kcal</span>
+                  <span style={{ color: ink(WORKOUT_COLOR) }}>{w.caloriesBurned} kcal</span>
                   <button
                     onClick={() => {
                       hapticTap()
                       setSharingWorkout(w)
                     }}
                     aria-label="Share workout"
-                    style={{ color: WORKOUT_COLOR }}
+                    style={{ color: ink(WORKOUT_COLOR) }}
                   >
                     <Share2 size={13} />
                   </button>

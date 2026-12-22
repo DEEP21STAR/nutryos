@@ -1,3 +1,4 @@
+import { localDateKey } from '@/lib/stats'
 import { LookSettings } from '@/components/LookPicker'
 import { useEffect, useState } from 'react'
 import { Images, Zap, Palette, Snowflake, Crown, ShieldCheck, Download, FlaskConical, CircleHelp } from 'lucide-react'
@@ -102,7 +103,7 @@ export function SettingsPanel({
     setExportingData(true)
     try {
       const data = await exportUserData(userId, displayName)
-      downloadJson(data, `nutryos-data-${new Date().toISOString().slice(0, 10)}.json`)
+      downloadJson(data, `nutryos-data-${localDateKey(new Date().toISOString())}.json`)
       flashToast('Data downloaded')
     } catch (err) {
       flashToast(err instanceof Error ? err.message : 'Export failed')

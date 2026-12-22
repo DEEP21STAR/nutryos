@@ -15,8 +15,9 @@
   --color-bg-tertiary: #1a1a25; /* Elevated Surface */
 
   /* Accents */
-  --color-accent-health: #00e5a0; /* Luminous Emerald — health/success */
+  --color-accent-health: var(--accent-pick, #00e5a0); /* Luminous Emerald — health/success */
   --color-accent-energy: #ffb800; /* Cyber Amber — warnings/energy */
+  --color-gym-text: #34d399; /* training green, for text */
   --color-accent-ai: #8b5cf6; /* Electric Violet — premium AI */
   --color-accent-danger: #ff4757;
 
@@ -47,6 +48,7 @@
  * utility-generating colors, not one-off shadow values.
  */
 :root {
+  --ink: 0%;
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -83,14 +85,16 @@
   --color-bg-secondary: #ececf1;
   --color-bg-tertiary: #e1e1e8;
 
-  --color-accent-health: #00966b; /* deepened from #00e5a0 for contrast on a light ground */
-  --color-accent-energy: #b8790a;
+  --color-accent-health: var(--accent-pick-light, #007a57); /* deepened from #00e5a0 for contrast on a light ground */
+  --color-accent-energy: #8a5a00;
+  --ink: 42%; /* how far section colours are deepened when used as text */
+  --color-gym-text: #0b7a55;
   --color-accent-ai: #6d3fd1;
   --color-accent-danger: #d6293b;
 
   --color-text-primary: #14141a;
   --color-text-secondary: rgb(20 20 26 / 72%);
-  --color-text-tertiary: rgb(20 20 26 / 48%);
+  --color-text-tertiary: rgb(20 20 26 / 64%);
   --color-text-muted: rgb(20 20 26 / 24%);
 
   --glow-health: rgba(0, 150, 107, 0.25);
@@ -1064,9 +1068,9 @@ body,
 }
 
 /* Today section labels (2026-12-19): group the card stack, colour-keyed to what the cards hold. */
-.section-eyebrow-health { color: #00e5a0; }
-.section-eyebrow-energy { color: #f472b6; }
-.section-eyebrow-water { color: #60a5fa; }
+.section-eyebrow-health { color: color-mix(in oklab, #00e5a0, black var(--ink)); }
+.section-eyebrow-energy { color: color-mix(in oklab, #f472b6, black var(--ink)); }
+.section-eyebrow-water { color: color-mix(in oklab, #60a5fa, black var(--ink)); }
 .section-eyebrow-line {
   background: linear-gradient(90deg, currentColor, transparent);
   opacity: 0.45;

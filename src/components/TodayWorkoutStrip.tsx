@@ -78,7 +78,7 @@ export function TodayWorkoutStrip({ userId }: { userId: string }) {
           type="button"
           onClick={() => { hapticTap(); requestStartWorkout() }}
           className="min-h-11 rounded-xl border px-3 py-2 text-caption font-semibold transition active:scale-95"
-          style={{ borderColor: `${GYM}66`, backgroundColor: `${GYM}1a`, color: GYM }}
+          style={{ borderColor: `${GYM}66`, backgroundColor: `${GYM}1a`, color: 'var(--color-gym-text)' }}
         >
           {label}
         </button>

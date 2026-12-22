@@ -125,6 +125,14 @@ interface Quantity {
   rest: string[]
 }
 
+/** After a fraction: skips "of", "a", "of a" ("half of a banana", "2/3 of a cup"). */
+function skipOfA(t: string[], i: number): number {
+  if (t[i] === 'of') i += 1
+  if (t[i] === 'a' || t[i] === 'an') i += 1
+  if (t[i] === 'of') i += 1
+  return i
+}
+
 function readQuantity(tokens: string[]): Quantity {
   let i = 0
   let qty: number | null = null
@@ -151,23 +159,21 @@ function readQuantity(tokens: string[]): Quantity {
     if (f2 && Number(f2[2]) > 0) { qty += Number(f2[1]) / Number(f2[2]); i = 2 }
   } else if (frac && Number(frac[2]) > 0) {
     qty = Number(frac[1]) / Number(frac[2])
-    i = 1
+    i = skipOfA(t, 1)
   } else if (t[0] === 'half' || (t[0] === 'a' && t[1] === 'half')) {
     i = t[0] === 'half' ? 1 : 2
     qty = 0.5
     if (t[i] === 'a' || t[i] === 'an') {
       if (t[i + 1] === 'dozen') { qty = 6; i += 2 } else i += 1
     } else if (t[i] === 'dozen') { qty = 6; i += 1 }
-    if (t[i] === 'of') i += 1
-  } else if (t[0] === 'quarter' || (t[0] === 'a' && t[1] === 'quarter')) {
+    i = skipOfA(t, i)
+  } else if (!/^pounders?$/.test(t[t[0] === 'a' ? 2 : 1] ?? '') && (t[0] === 'quarter' || (t[0] === 'a' && t[1] === 'quarter'))) {
     i = t[0] === 'quarter' ? 1 : 2
     qty = 0.25
-    if (t[i] === 'a' || t[i] === 'an') i += 1
-    if (t[i] === 'of') i += 1
+    i = skipOfA(t, i)
   } else if (/^(?:three)$/.test(t[0] ?? '') && (t[1] === 'quarters' || t[1] === 'quarter')) {
     qty = 0.75
-    i = 2
-    if (t[i] === 'of') i += 1
+    i = skipOfA(t, 2)
   } else if (t[0] === 'couple' || (t[0] === 'a' && t[1] === 'couple')) {
     qty = 2
     i = t[0] === 'couple' ? 1 : 2
@@ -263,6 +269,8 @@ function resolveGrams(
       // Volume -> grams through the table's own serving: grams per ml = serving.grams / the serving's
       // volume (from "(250 ml)" or its cup/tbsp/tsp unit). Not an assumed density.
       const vol = labelVolumeMl(food.serving.label)
+      // No volume on the label: a small or metric amount is read as 1 ml = 1 g, never as that many whole servings.
+      if (!vol && u.factor && (u.factor <= 15 || u.factor === 1000)) return { grams: round(qty * u.factor), basis: 'liquid-volume' }
       if (vol && u.factor) return { grams: round((qty * u.factor * food.serving.grams) / vol), basis: 'liquid-volume' }
     } else if (labelHasUnit(noun, unit)) {
       return { grams: round(qty * perLabelUnit), basis: 'serving-unit' }
@@ -295,7 +303,35 @@ function protectChainOrders(s: string): string {
   return out
 }
 
+/** "1,200 g" -> "1200 g"; spoken thirds -> "2/3". Shared by the parser and Fix-it. */
+function normaliseNumbers(s: string): string {
+  return s
+    .replace(/\b(\d{1,3}),(\d{3})(?![\d,])/g, '$1$2')
+    .replace(/\b(?:two|2)[ -]thirds?\b/g, '2/3')
+    .replace(/\b(?:a|one|1)[ -]third\b(?=\s+(?:of|a|an|cup)\b)/g, '1/3')
+}
+
+const SOFT_DRINK = /\b(coke|coca cola|cola|pepsi|sprite|fanta|lemonade|l&p|soft drink|fizzy|energy drink|red bull|mountain dew|ginger beer|tonic)\b/
+/**
+ * Takes out what the person says they did NOT have ("no milk", "without sugar"), so it is never logged.
+ * A sugar-free soft drink is the exception: there "no sugar" names the product, so it becomes "zero".
+ */
+function dropNegated(s: string): string {
+  return s
+    .split(/([,;\n]+|\.(?=\s|$)|\band\b|\bbut\b|\bplus\b|\bthen\b)/)
+    .map((part) => {
+      if (SOFT_DRINK.test(part)) return part.replace(/\b(?:with )?(?:no|zero|without) sugar\b/g, 'zero')
+      return part
+        .replace(/^\s*(?:so |i |we |but )*(?:did not|didn't|didnt|never|haven't|have not) (?:have|had|eat|eaten|drink|add|added|use|used|put|get)\b.*$/, ' ')
+        .replace(/\b(?:with |but )?(?:no|without)\b(?! (?:added|bake)\b).*?(?=\bwith\b|$)/, ' ')
+    })
+    .join('')
+}
+
 const AMP = '\u0001'
+const NUM_WORD = `(?:\\d+(?:\\.\\d+)?|a|an|${[...Object.keys(ONES), ...Object.keys(TENS), 'hundred'].join('|')})`
+const HALF_AFTER_NUMBER = new RegExp(`\\b(${NUM_WORD}) and a (half|quarter)\\b`, 'g')
+const HALF_AFTER_UNIT = new RegExp(`\\b(${NUM_WORD}) (${Object.keys(UNITS).join('|')}) and a (half|quarter)\\b(?=\\s+of\\b|\\s*(?:$|[,.;]))`, 'g')
 function preprocess(text: string, foods: readonly CuratedFood[]): string {
   let s = text
     .toLowerCase()
@@ -306,10 +342,14 @@ function preprocess(text: string, foods: readonly CuratedFood[]): string {
     .replace(/\b([a-z])&([a-z]s?)\b/g, `$1${AMP}$2`)
     .replace(/&/g, ' and ')
     .replace(/\s+/g, ' ')
+  s = dropNegated(normaliseNumbers(s))
+  // "a cup and a half of rice" -> "a and a half cup of rice"
+  s = s.replace(HALF_AFTER_UNIT, '$1 and a $3 $2')
   // Spoken compounds that contain "and" must survive the split.
   // (the ZW inside "and" keeps the splitter from seeing it; it is removed again after splitting)
   s = s.replace(/\b(hundred|thousand) and /g, `$1-an${ZW}d-`)
-  s = s.replace(/\b(\d+(?:\.\d+)?|[a-z]+) and a (half|quarter)\b/g, `$1-an${ZW}d-a-$2`)
+  // Only after a number: "two and a half eggs" is 2.5, but "toast and a half banana" is two foods.
+  s = s.replace(HALF_AFTER_NUMBER, `$1-an${ZW}d-a-$2`)
   for (const re of protectedAliasRes(foods)) {
     s = s.replace(re, (m) => m.replace(connectorRe, (w) => `${w[0]}${ZW}${w.slice(1)}`))
   }
@@ -327,8 +367,7 @@ export function gramsFromQuantityText(
   text: string,
   food: CuratedFood | null,
 ): { grams: number; basis: GramsBasis; qty: number; unit: string | null } | null {
-  const seg = text
-    .toLowerCase()
+  const seg = normaliseNumbers(text.toLowerCase())
     .normalize('NFKC')
     .replace(/[’‘]/g, "'")
     .replace(/½/g, ' 1/2 ').replace(/¼/g, ' 1/4 ').replace(/¾/g, ' 3/4 ')
@@ -343,15 +382,40 @@ export function gramsFromQuantityText(
   return { grams, basis, qty: q.qty, unit: q.unit }
 }
 
+// Weights and metric volumes only: "a flat white cup" or "toast 2 slices" stay as they are.
+const AMOUNT = String.raw`\d+(?:\.\d+)?\s?(?:g|gm|grams?|kg|kilos?|kilograms?|oz|ounces?|lbs?|pounds?|ml|mils?|millilit(?:re|er)s?|l|lit(?:re|er)s?)`
+const AMOUNT_ONLY = new RegExp(`^\\W*${AMOUNT}\\W*$`)
+const TRAILING_AMOUNT = new RegExp(`^(.*[a-z].*?)[\\s-]+(${AMOUNT})$`)
+const TRAILING_COUNT = /^(.*[a-z].*?)\s+x\s?(\d+)$/
+
+/** "chicken breast, 200g": a clause that is only an amount belongs to the food before it. */
+function joinAmounts(segments: string[]): string[] {
+  const out: string[] = []
+  for (const seg of segments) {
+    const prev = out[out.length - 1]
+    if (prev?.trim() && AMOUNT_ONLY.test(seg) && !/\d/.test(prev)) out[out.length - 1] = `${prev} ${seg}`
+    else out.push(seg)
+  }
+  return out
+}
+
+/** "chicken breast 200g" -> "200g chicken breast", "banana x2" -> "2 banana", unless an amount already leads. */
+function amountFirst(seg: string): string {
+  if (readQuantity(seg.split(' ')).qty !== null) return seg
+  const m = TRAILING_AMOUNT.exec(seg) ?? TRAILING_COUNT.exec(seg)
+  return m ? `${m[2]} ${m[1]}` : seg
+}
+
 /** Pure parser. `foods` supplies the serving data; pass the curated table. */
 export function parsePrivateText(text: string, foods: readonly CuratedFood[], opts: { fromSpeech?: boolean } = {}): PrivateParsedItem[] {
   const out: PrivateParsedItem[] = []
   const pre = preprocess(text, foods)
-  for (const rawSeg of pre.split(SPLIT)) {
+  for (const rawSeg of joinAmounts(pre.split(SPLIT))) {
     let seg = rawSeg.replace(new RegExp(ZW, 'g'), '').replace(/\b(hundred|thousand)-and-/g, '$1 and ').trim()
     if (!seg) continue
     seg = seg.replace(LEAD_IN, '').replace(TRAILER, '').replace(new RegExp(`[^a-z0-9/.'\\- ${AMP}]+`, 'g'), ' ').replace(/\s+/g, ' ').trim()
     if (!seg) continue
+    seg = amountFirst(seg)
     const tokens = seg.split(' ').filter(Boolean)
     const q = readQuantity(tokens)
     const phrase = q.rest.join(' ').replace(/^(?:of|the|a|an|my|some)\s+/g, '').replace(/[.\s]+$/g, '').trim().replace(new RegExp(AMP, 'g'), '&')

@@ -21,17 +21,21 @@ export function angleAt(a: Landmark, b: Landmark, c: Landmark): number {
 
 const vis = (p: Landmark | undefined) => (p?.visibility ?? 1) >= 0.5
 
-/** The joint angle that defines this exercise, from whichever side the camera sees best; null if neither side is visible. */
-export function jointAngle(pattern: CountPattern, lm: Landmark[]): number | null {
+/**
+ * The joint angle that defines this exercise, from whichever side the camera sees best; null if neither side is visible.
+ * `aspect` is picture width / height: landmarks are 0..1 on each axis, so without it angles are squashed in a tall or wide picture.
+ */
+export function jointAngle(pattern: CountPattern, lm: Landmark[], aspect = 1): number | null {
   const sets = [0, 1].map((s) => {
     const g = (k: keyof typeof IDX) => lm[IDX[k][s]]
     return pattern === 'squat' ? [g('hip'), g('knee'), g('ankle')] : [g('shoulder'), g('elbow'), g('wrist')]
   })
+  const wide = (p: Landmark): Landmark => ({ ...p, x: p.x * aspect })
   let best: { angle: number; v: number } | null = null
   for (const [a, b, c] of sets) {
     if (!a || !b || !c || !vis(a) || !vis(b) || !vis(c)) continue
     const v = Math.min(a.visibility ?? 1, b.visibility ?? 1, c.visibility ?? 1)
-    if (!best || v > best.v) best = { angle: angleAt(a, b, c), v }
+    if (!best || v > best.v) best = { angle: angleAt(wide(a), wide(b), wide(c)), v }
   }
   return best ? best.angle : null
 }

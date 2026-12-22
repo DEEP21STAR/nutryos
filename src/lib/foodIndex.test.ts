@@ -27,6 +27,18 @@ describe('the real databases', () => {
     expect(m.name).not.toMatch(/raw/i)
     expect(searchFoods(foods, 'raw chicken breast', 1)[0].name).toMatch(/raw/i)
   })
+  it('finds the food itself, not a dressing, powder or paste made for it', async () => {
+    const foods = await loadFoodIndex()
+    const top = (q: string) => searchFoods(foods, q, 1)[0]
+    expect(top('green salad').name).toMatch(/^lettuce/i)
+    expect(top('green salad').per100g.kcal).toBeLessThan(30)
+    expect(top('caesar salad')).toBeUndefined() // not in the tables: asks for numbers instead of logging dressing
+    expect(top('salad dressing').name).toMatch(/dressing/i)
+    expect(top('mustard').name).toMatch(/^mustard, (cream|prepared)/i)
+    expect(top('goat').name).toMatch(/^goat/i)
+    expect(top('soup').per100g.kcal).toBeLessThan(120)
+    expect(top('curry powder').name).toMatch(/curry powder/i)
+  })
   it('does not accept one shared word out of a long query', async () => {
     const foods = await loadFoodIndex()
     const m = searchFoods(foods, 'quantum chicken spaceship pudding', 3)

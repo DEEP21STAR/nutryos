@@ -118,6 +118,12 @@ export function getStreakFreezeStatus(meals: Meal[], now = new Date()): StreakFr
   const rawStreak = currentLoggingStreak(meals, now)
   const maxBanked = isPremiumUnlocked() ? MAX_BANKED_PREMIUM : MAX_BANKED_FREE
 
+  // A new streak earns its own freezes: without this, one award at 7 days blocked every later 7-day streak.
+  if (rawStreak < state.lastAwardedAtStreak) {
+    state.lastAwardedAtStreak = 0
+    saveState(state)
+  }
+
   if (rawStreak > 0 && rawStreak % 7 === 0 && rawStreak !== state.lastAwardedAtStreak && state.freezesAvailable < maxBanked) {
     state.freezesAvailable += 1
     state.lastAwardedAtStreak = rawStreak

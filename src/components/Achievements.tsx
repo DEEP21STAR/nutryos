@@ -14,7 +14,7 @@ import { MilestoneShareCard } from '@/components/MilestoneShareCard'
  * decorative bar. See achievements.ts's own header comment for why this is fully client-computed
  * rather than backed by a new Supabase table/column.
  */
-export function Achievements({ meals, goals, displayName }: { meals: Meal[]; goals: Goals; displayName?: string | null }) {
+export function Achievements({ meals, goals, displayName, historyReady = true }: { meals: Meal[]; goals: Goals; displayName?: string | null; historyReady?: boolean }) {
   const badges = useMemo(() => computeBadges(meals, goals), [meals, goals])
   const earnedCount = badges.filter((b) => b.earned).length
   const [sharingBadge, setSharingBadge] = useState<Badge | null>(null)
@@ -22,15 +22,16 @@ export function Achievements({ meals, goals, displayName }: { meals: Meal[]; goa
   // Fire a celebration exactly once per newly-earned badge (per device — see achievements.ts).
   // Runs after every real meals/goals change, not on every render, via the same dependency array.
   useEffect(() => {
+    if (!historyReady) return
     const newly = getNewlyEarnedBadges(badges)
-    for (const badge of newly) {
-      if (badge.celebration === 'streak') fireStreakConfetti()
-      else if (badge.celebration === 'bullseye') fireBullseyeConfetti()
-      else fireConfetti()
-      hapticCelebrate()
-    }
+    if (newly.length === 0) return
+    // One burst however many badges land together (a new phone earns its whole history at once).
+    if (newly.some((b) => b.celebration === 'streak')) fireStreakConfetti()
+    else if (newly.some((b) => b.celebration === 'bullseye')) fireBullseyeConfetti()
+    else fireConfetti()
+    hapticCelebrate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meals, goals])
+  }, [meals, goals, historyReady])
 
   return (
     <section className="mt-6 px-4">
@@ -137,7 +138,7 @@ function BadgeCard({ badge, onShare }: { badge: Badge; onShare?: () => void }) {
       <span className="text-caption leading-tight text-text-tertiary">{badge.description}</span>
       {badge.earned ? (
         <span className="mt-1 text-caption text-accent-health">
-          ✓ Earned{badge.earnedOn ? ` · ${badge.earnedOn}` : ''}
+          ✓ Earned{badge.earnedOn ? ` · ${new Date(`${badge.earnedOn}T12:00:00`).toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
         </span>
       ) : (
         <span className="mt-1 block text-caption font-semibold text-text-tertiary">

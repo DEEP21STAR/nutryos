@@ -11,9 +11,21 @@ import { sumMacros } from '@/lib/types'
  * MealTimeline already displays "today" vs a past date.
  */
 
-function localDateKey(iso: string): string {
+export function localDateKey(iso: string): string {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Was this meal logged on the same local calendar day as `day`? */
+export function isLoggedOn(meal: Meal, day: Date): boolean {
+  return localDateKey(meal.loggedAt) === localDateKey(day.toISOString())
+}
+
+/** Meal history plus anything logged since it was fetched, without duplicates. */
+export function mergeMeals(history: Meal[], recent: Meal[]): Meal[] {
+  const known = new Set(history.map((m) => m.id))
+  const extra = recent.filter((m) => !known.has(m.id))
+  return extra.length === 0 ? history : [...history, ...extra]
 }
 
 export interface DayTotals {
@@ -182,7 +194,7 @@ export function dateWhenUniqueFoodsReached(meals: Meal[], threshold: number): st
       const n = it.name.trim().toLowerCase()
       if (n) seen.add(n)
     }
-    if (seen.size >= threshold) return m.loggedAt.slice(0, 10)
+    if (seen.size >= threshold) return localDateKey(m.loggedAt)
   }
   return undefined
 }

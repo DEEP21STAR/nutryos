@@ -3,6 +3,7 @@ import { longestLowSugarStreak, longestTakeawayFreeStreak } from '@/lib/habitStr
 import {
   dateWhenUniqueFoodsReached,
   firstEatingOutMeal,
+  localDateKey,
   longestCalorieGoalStreak,
   longestLoggingStreak,
   longestProteinGoalStreak,
@@ -26,8 +27,8 @@ export interface Badge {
 }
 
 /**
- * All badges are computed fresh, every render, straight from the real `meals` array App.tsx
- * already loads from Supabase (mealsRepo.ts) — deliberately NOT stored in a separate
+ * All badges are computed fresh, every render, straight from the full meal history App.tsx
+ * loads from Supabase (mealsRepo.ts) — deliberately NOT stored in a separate
  * "earned_badges" table. Reasoning (documented per the task's own instruction to justify this
  * choice):
  *   1. No DDL access exists anyway with the current anon key (confirmed live during Phase 3 —
@@ -60,7 +61,7 @@ export function computeBadges(meals: Meal[], goals: Goals): Badge[] {
       title: 'First Bite',
       description: 'Log your first meal',
       earned: !!firstMeal,
-      earnedOn: firstMeal ? firstMeal.loggedAt.slice(0, 10) : undefined,
+      earnedOn: firstMeal ? localDateKey(firstMeal.loggedAt) : undefined,
       progressCurrent: Math.min(meals.length, 1),
       progressTarget: 1,
       celebration: 'default',
@@ -125,7 +126,7 @@ export function computeBadges(meals: Meal[], goals: Goals): Badge[] {
       title: 'Eating Out Explorer',
       description: 'Log your first restaurant/takeaway meal',
       earned: !!firstEatOut,
-      earnedOn: firstEatOut ? firstEatOut.loggedAt.slice(0, 10) : undefined,
+      earnedOn: firstEatOut ? localDateKey(firstEatOut.loggedAt) : undefined,
       progressCurrent: firstEatOut ? 1 : 0,
       progressTarget: 1,
       celebration: 'default',

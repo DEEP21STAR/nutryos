@@ -1,3 +1,4 @@
+import { localDateKey } from '@/lib/stats'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 const DepthViewer = lazy(() => import('@/components/DepthViewer').then((m) => ({ default: m.DepthViewer }))) // depth worker + model load only when asked
 import { Lock } from 'lucide-react'
@@ -125,7 +126,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
     if (!url) return
     try {
       const blob = await fetch(url).then((r) => r.blob())
-      const file = new File([blob], `nutryos-progress-${photo.takenAt.slice(0, 10)}.jpg`, { type: blob.type })
+      const file = new File([blob], `nutryos-progress-${localDateKey(photo.takenAt)}.jpg`, { type: blob.type })
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'My NUTRYOS progress' })
       } else {
@@ -243,7 +244,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
                   </span>
                 )}
                 <span className="absolute inset-x-0 bottom-0 bg-black/50 px-1 py-0.5 text-xs text-white">
-                  {photo.takenAt.slice(0, 10)}
+                  {localDateKey(photo.takenAt)}
                 </span>
               </button>
             ))}
@@ -307,7 +308,7 @@ export function ProgressPhotos({ userId, onOpenSettings }: { userId: string; onO
       {viewing && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg-primary/95 p-6">
           <StyledImg src={urls[viewing.id]} look={look} className="max-h-[60vh] w-full rounded-xl object-contain" />
-          <p className="text-caption text-text-tertiary">{viewing.takenAt.slice(0, 10)}</p>
+          <p className="text-caption text-text-tertiary">{localDateKey(viewing.takenAt)}</p>
           <div className="flex gap-3">
             <button onClick={() => setView3d(urls[viewing.id])} disabled={!urls[viewing.id]} className="glass rounded-full px-5 py-2 text-caption text-accent-health" data-testid="view-3d">
               View in 3D
@@ -508,10 +509,10 @@ function CompareSlider({
           style={{ left: `${pct}%` }}
         />
         <span className="absolute bottom-2 left-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
-          {after.takenAt.slice(0, 10)}
+          {localDateKey(after.takenAt)}
         </span>
         <span className="absolute bottom-2 right-2 rounded bg-black/50 px-2 py-0.5 text-xs text-white">
-          {before.takenAt.slice(0, 10)}
+          {localDateKey(before.takenAt)}
         </span>
       </div>
       <input

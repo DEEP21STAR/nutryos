@@ -63,9 +63,9 @@ export function BodyCard({ latestWeightKg }: { latestWeightKg: number | null }) 
           <div className="col-span-2"><dt className="text-[11px] text-text-tertiary">Build</dt><dd className="font-semibold">{buildLabel ?? 'not chosen (Settings, Your look)'}</dd></div>
         </dl>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const n = parseFloat(draft); if (n > 50 && n < 260) { saveBody({ heightCm: Math.round(n) }); setDraft('') } }}>
-          <input type="number" inputMode="numeric" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={body.heightCm ? 'Change height (cm)' : 'Your height (cm)'} aria-label="Height in centimetres"
+          <input type="number" inputMode="numeric" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={body.heightCm ? 'Change height (cm)' : 'Height (cm)'} aria-label="Height in centimetres"
             className="min-w-0 flex-1 rounded-xl border border-white/10 bg-bg-secondary px-3 py-2 text-sm" data-testid="body-height-input" />
-          <button type="submit" className="min-h-11 rounded-xl border px-3 text-sm font-semibold" style={{ borderColor: '#34d39966', color: '#34d399' }}>Save</button>
+          <button type="submit" className="min-h-11 rounded-xl border px-3 text-sm font-semibold" style={{ borderColor: '#34d39966', color: 'var(--color-gym-text)' }}>Save</button>
         </form>
         <p className="text-[11px] text-text-tertiary">A drawing scaled from your numbers, kept on this device. It is not a scan and not a health measure.</p>
       </div>

@@ -1,12 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { CameraCapture, InputOrbButton } from '@/components/CameraCapture'
-import { MenuCapture } from '@/components/MenuCapture'
-import { BarcodeCapture } from '@/components/BarcodeCapture'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { InputOrbButton } from '@/components/InputOrbButton'
 import { CaptureSheet, type PhotoConsent } from '@/components/CaptureSheet'
 import { CloudAiConsentSheet } from '@/components/CloudAiConsentSheet'
-import { ConfirmLog } from '@/components/ConfirmLog'
 import { TodayRing } from '@/components/TodayRing'
-import { whatNextLine } from '@/lib/stats'
+import { isLoggedOn, mergeMeals, whatNextLine } from '@/lib/stats'
 import { HealthyScoreGauge } from '@/components/HealthyScoreGauge'
 import { StreakBanner } from '@/components/StreakBanner'
 import { WaterTracker } from '@/components/WaterTracker'
@@ -29,7 +26,6 @@ import { useIsDesktop } from '@/lib/useIsDesktop'
 import { TabBar, type TabKey } from '@/components/TabBar'
 import { WhetuFooter } from '@/components/WhetuFooter'
 import { SplashScreen } from '@/components/SplashScreen'
-import { OnboardingWizard } from '@/components/OnboardingWizard'
 import { SettingsMenuButton } from '@/components/SettingsMenuButton'
 import { CoachmarkTour } from '@/components/CoachmarkTour'
 import { HelpCarousel } from '@/components/HelpCarousel'
@@ -46,6 +42,19 @@ const VoiceCapture = lazy(() => import('@/components/VoiceCapture').then((m) => 
 const TogetherMode = lazy(() => import('@/components/TogetherMode').then((m) => ({ default: m.TogetherMode })))
 const ProgressPhotos = lazy(() => import('@/components/ProgressPhotos').then((m) => ({ default: m.ProgressPhotos })))
 const SettingsPanel = lazy(() => import('@/components/SettingsPanel').then((m) => ({ default: m.SettingsPanel })))
+
+
+// The logging screens are fetched just after start-up (see preloadLogging), so tapping the camera is still instant.
+const loadCamera = () => import('@/components/CameraCapture')
+const loadMenu = () => import('@/components/MenuCapture')
+const loadBarcode = () => import('@/components/BarcodeCapture')
+const loadConfirm = () => import('@/components/ConfirmLog')
+const CameraCapture = lazy(() => loadCamera().then((m) => ({ default: m.CameraCapture })))
+const MenuCapture = lazy(() => loadMenu().then((m) => ({ default: m.MenuCapture })))
+const BarcodeCapture = lazy(() => loadBarcode().then((m) => ({ default: m.BarcodeCapture })))
+const ConfirmLog = lazy(() => loadConfirm().then((m) => ({ default: m.ConfirmLog })))
+const OnboardingWizard = lazy(() => import('@/components/OnboardingWizard').then((m) => ({ default: m.OnboardingWizard })))
+const preloadLogging = () => { for (const load of [loadConfirm, loadCamera, loadBarcode, loadMenu]) load().catch(() => { /* retried when the screen opens */ }) }
 
 /** Minimal, theme-matched placeholder while a lazy screen's chunk downloads. */
 function ScreenFallback() {
@@ -74,7 +83,7 @@ import { fireConfetti } from '@/lib/confetti'
 import { playScanSuccessPing } from '@/lib/chime'
 import { hapticSuccess, hapticCelebrate } from '@/lib/haptics'
 import { ensureAuthenticated } from '@/lib/auth'
-import { insertMeal, listTodayMeals, subscribeToMeals } from '@/lib/mealsRepo'
+import { insertMeal, listMealsSince, listTodayMeals, subscribeToMeals } from '@/lib/mealsRepo'
 import { fetchGoals, saveGoals } from '@/lib/goalsRepo'
 import { fetchAvatarUrl, fetchDisplayName, saveDisplayName } from '@/lib/avatarRepo'
 import { setCachedDisplayName } from '@/lib/displayNameCache'
@@ -136,8 +145,11 @@ export default function App() {
   // Only meaningfully distinguishes 'voice' vs 'barcode' -- both are the no-photo cases
   // ConfirmLog needs to tell apart (see ConfirmLog.tsx's own logSource prop comment). Photo/menu
   // paths always carry a real photo, so this is never consulted for those.
-  const [draftLogSource, setDraftLogSource] = useState<'voice' | 'barcode' | 'repeat'>('voice')
+  const [draftLogSource, setDraftLogSource] = useState<'voice' | 'typed' | 'barcode' | 'repeat'>('voice')
   const [meals, setMeals] = useState<Meal[]>([])
+  // Every meal ever logged, for badges, streaks and tips (null = not loaded yet). `meals` stays today only.
+  const [history, setHistory] = useState<Meal[] | null>(null)
+  const allMeals = useMemo(() => mergeMeals(history ?? [], meals), [history, meals])
   const [caloriesBurned, setCaloriesBurned] = useState(0)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [userId, setUserId] = useState<string | null>(null)
@@ -334,6 +346,46 @@ export default function App() {
     }
   }, [])
 
+  // A new day while the app stays open (or is reopened from the background): yesterday's food must not count as today's.
+  useEffect(() => {
+    if (!userId) return
+    let day = new Date().toDateString()
+    const check = () => {
+      const now = new Date()
+      if (document.visibilityState !== 'visible' || now.toDateString() === day) return
+      day = now.toDateString()
+      setMeals((prev) => prev.filter((m) => isLoggedOn(m, now)))
+      window.dispatchEvent(new Event('nutryos:workouts-changed'))
+      window.dispatchEvent(new Event('nutrios-water'))
+      listTodayMeals(userId)
+        .then((today) => setMeals((prev) => [...today, ...prev.filter((m) => isLoggedOn(m, now) && !today.some((t) => t.id === m.id))]))
+        .catch(() => { /* offline: the old day is already cleared, and new meals still add up */ })
+    }
+    const id = setInterval(check, 30_000)
+    document.addEventListener('visibilitychange', check)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check) }
+  }, [userId])
+
+  useEffect(() => {
+    const id = setTimeout(preloadLogging, 1500)
+    return () => clearTimeout(id)
+  }, [])
+
+  // Load the full history once signed in; if that fails, try again when another tab is opened.
+  const historyLoaded = history !== null
+  useEffect(() => {
+    if (!userId || historyLoaded) return
+    let alive = true
+    listMealsSince(userId, new Date(0).toISOString())
+      .then((all) => { if (alive) setHistory(all) })
+      .catch(() => { /* offline: badges show what is known and nothing is shared */ })
+    return () => { alive = false }
+  }, [userId, historyLoaded, activeTab])
+  // Keep newly logged meals in the history, so they survive `meals` being cleared at midnight.
+  useEffect(() => {
+    setHistory((h) => (h ? mergeMeals(h, meals) : h))
+  }, [meals])
+
   const totals = sumMacros(meals.flatMap((m) => m.items))
 
   /**
@@ -486,7 +538,7 @@ export default function App() {
     setDraftItems(items)
     setDraftIsEatingOut(false)
     setDraftRestaurantName('')
-    setDraftLogSource('voice')
+    setDraftLogSource(typeFirst ? 'typed' : 'voice')
     setStage('confirm')
   }
 
@@ -616,9 +668,11 @@ export default function App() {
     <>
       {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
       {needsOnboarding ? (
-        <OnboardingWizard onComplete={handleOnboardingComplete} />
+        <Suspense fallback={<ScreenFallback />}>
+          <OnboardingWizard onComplete={handleOnboardingComplete} />
+        </Suspense>
       ) : (
-        <div className={`relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-clip lg:max-w-5xl pb-[calc(12rem+env(safe-area-inset-bottom,0px))] text-text-primary`}>
+        <div className={`relative z-10 mx-auto flex min-h-screen max-w-md flex-col overflow-x-clip lg:max-w-5xl pb-[calc(7rem+env(safe-area-inset-bottom,0px))] text-text-primary`}>
       {/* Ambient background glow — subtle, static, sits behind everything. Starfield canvas
           (index.html) now shows through here — Phase 1's "no particles" scope was revised. */}
       <div aria-hidden className="ux-mesh" />
@@ -716,7 +770,7 @@ export default function App() {
           <HabitStreaks userId={userId} todaysMealCount={meals.length} />
           <SupportNudge todaysMealCount={meals.length} />
           <DisplayPush data={{ eaten: totals.calories, goal: goals ? goals.calorieGoal : 0, userId }} />
-          <TipsTicker meals={meals} goals={goals ?? DEFAULT_GOALS} />
+          <TipsTicker meals={allMeals} goals={goals ?? DEFAULT_GOALS} />
           </div>
         </div>
       )}
@@ -729,11 +783,6 @@ export default function App() {
 
       {activeTab === 'progress' && (
         <div className="flex flex-col lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:px-4">
-          <div className="flex min-w-0 flex-col">
-          {/* Phase 4 — achievements computed from real meal history, see the component's own
-              header comment for what's real vs. demo. */}
-          <Achievements meals={meals} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
-          </div>
           <div className="flex min-w-0 flex-col">
           {/* Phase 5, Trends & History — real weekly calorie bar chart + weight trend (or its
               honest empty state). */}
@@ -753,12 +802,17 @@ export default function App() {
             </Suspense>
           )}
           </div>
+          <div className="flex min-w-0 flex-col">
+          {/* Phase 4 — achievements computed from real meal history, see the component's own
+              header comment for what's real vs. demo. */}
+          <Achievements historyReady={historyLoaded} meals={allMeals} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
+          </div>
         </div>
       )}
 
       {activeTab === 'together' && (
         <Suspense fallback={<ScreenFallback />}>
-          <TogetherMode meals={meals} goals={goals ?? DEFAULT_GOALS} avatarUrl={avatarUrl} userId={userId} />
+          <TogetherMode historyReady={historyLoaded} meals={allMeals} goals={goals ?? DEFAULT_GOALS} avatarUrl={avatarUrl} userId={userId} />
         </Suspense>
       )}
 
@@ -794,6 +848,7 @@ export default function App() {
         />
       )}
 
+      <Suspense fallback={<div className="fixed inset-0 z-50 flex bg-bg-primary/95"><ScreenFallback /></div>}>
       {stage === 'camera' && (
         <CameraCapture
           onCapture={(blob) => {
@@ -845,7 +900,7 @@ export default function App() {
         <ConfirmLog
           photoDataUrl={capturedPhoto?.dataUrl ?? null}
           initialItems={draftItems}
-          pastMeals={meals}
+          pastMeals={allMeals}
           initialIsEatingOut={draftIsEatingOut}
           initialRestaurantName={draftRestaurantName}
           logSource={draftLogSource}
@@ -865,6 +920,8 @@ export default function App() {
         />
       )}
 
+      </Suspense>
+
       {stage === 'logging' && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg-primary/95">
           <div className="glass-card p-2">
@@ -876,7 +933,7 @@ export default function App() {
               </div>
             )}
           </div>
-          <p className="text-body text-accent-health motion-safe:animate-pulse">Saving to Supabase…</p>
+          <p className="text-body text-accent-health motion-safe:animate-pulse">Saving your meal…</p>
         </div>
       )}
         </div>

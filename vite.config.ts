@@ -81,6 +81,17 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // React, Supabase and GSAP rarely change, so they get their own file: an app update then
+        // doesn't make every phone download them again.
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /node_modules\/(react|react-dom|scheduler|@supabase|gsap|tailwind-merge|clsx)\// }],
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

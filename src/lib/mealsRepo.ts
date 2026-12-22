@@ -126,17 +126,27 @@ export async function listTodayMeals(userId: string): Promise<Meal[]> {
  * screen's own consumers (TodayRing, MealTimeline, Achievements, TogetherMode) all intentionally
  * see only today's meals, and this keeps that behaviour untouched.
  */
-export async function listMealsSince(userId: string, sinceISO: string): Promise<Meal[]> {
-  const { data, error } = await supabase
-    .from('meals')
-    .select('*')
-    .eq('user_id', userId)
-    .gte('logged_at', sinceISO)
-    .order('logged_at', { ascending: true })
-    .returns<MealRow[]>()
+const PAGE_SIZE = 1000
 
-  if (error) throw new Error(`Failed to load meal history: ${error.message}`)
-  return (data ?? []).map(rowToMeal)
+export async function listMealsSince(userId: string, sinceISO: string): Promise<Meal[]> {
+  // The server returns at most 1,000 rows per request, oldest first, so a long history is read in
+  // pages. Without this the newest meals would be the ones silently left out.
+  const rows: MealRow[] = []
+  for (;;) {
+    const { data, error } = await supabase
+      .from('meals')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('logged_at', sinceISO)
+      .order('logged_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(rows.length, rows.length + PAGE_SIZE - 1)
+      .returns<MealRow[]>()
+
+    if (error) throw new Error(`Failed to load meal history: ${error.message}`)
+    rows.push(...(data ?? []))
+    if ((data ?? []).length < PAGE_SIZE) return rows.map(rowToMeal)
+  }
 }
 
 /**

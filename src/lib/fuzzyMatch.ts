@@ -82,9 +82,25 @@ export function phoneticKey(token: string): string {
   return (first + rest).replace(/(.)\1+/g, '$1').replace(/(.{2,})s$/, '$1')
 }
 
+/**
+ * Real foods whose names sit one or two letters from a different food (salad / Salada crackers, beet / beer,
+ * mustard / custard, goat / oat). Typed or said, they are never treated as a misspelling of that other food:
+ * they match themselves or fall through to the full food databases. Singular forms, as normalizeTokens gives them.
+ */
+const REAL_WORDS = new Set((
+  'salad salami beet goat toffee mint ginger mustard ravioli paste batter hash cone bran curry chia chowder ' +
+  'cocoa coco crumble fennel flan flax jelly lard lime ling longan macaroon marrow masa millet miso mullet ' +
+  'pastry pate perch pike pinto port quince sake salsa savoy scallop sherry soba soda soup spam sponge sprat ' +
+  'sprite tahini wing wafer whopper yeast brandy brownie bulgur canola carob cockle deer venison bream ' +
+  'broccolini hake mead oolong snapper stew stock syrup filo wonton trout tripe tart torte trifle truffle ' +
+  'pesto risotto gyoza ramen udon crepe slaw coleslaw cider sorbet gelato fudge pretzel melon lemon cherry ' +
+  'turnip radish celery garlic leek kale brie taco sushi veal duck quail oyster mussel squid prune fig'
+).split(' '))
+
 /** Similarity in [0,1] for two tokens, or 0 when the edit distance is too large for their length. */
 export function tokenSimilarity(a: string, b: string, phonetic = false): number {
   if (a === b) return 1
+  if (REAL_WORDS.has(a)) return 0 // `a` is what the person said
   if (phonetic && a.length >= 4 && b.length >= 3 && a[0] === b[0] && Math.abs(a.length - b.length) <= 2) {
     const ka = phoneticKey(a)
     if (ka.length >= 2 && ka === phoneticKey(b)) return Math.max(0.72, tokenSimilarityEdit(a, b))

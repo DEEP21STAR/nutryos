@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { TodayTabIcon, ProgressTabIcon, TogetherTabIcon, TrainingTabIcon } from '@/components/TabIcons'
 import { cn } from '@/lib/utils'
 
@@ -17,7 +17,7 @@ const TABS: Array<{ key: TabKey; label: string; Icon: typeof TodayTabIcon }> = [
 const TAB_ACCENT: Record<TabKey, { color: string; glow: string }> = {
   today: { color: 'var(--color-accent-health)', glow: 'var(--glow-health)' },
   progress: { color: 'var(--color-accent-energy)', glow: 'var(--glow-energy)' },
-  training: { color: '#34d399', glow: 'rgb(52 211 153 / 0.55)' },
+  training: { color: 'var(--color-gym-text)', glow: 'rgb(52 211 153 / 0.55)' },
   together: { color: 'var(--color-accent-ai)', glow: 'var(--glow-ai)' },
 }
 
@@ -31,7 +31,7 @@ const TAB_ACCENT: Record<TabKey, { color: string; glow: string }> = {
  */
 export function TabBar({ active, onChange, fab }: { active: TabKey; onChange: (tab: TabKey) => void; fab?: ReactNode }) {
   return (
-    // Docked: the camera FAB lives in its own row of this bar (not floating over page content), and
+    // Docked: the camera FAB lives inside this bar (not floating over page content), and
     // the bar background is near-opaque (96%) so scrolling text never shows through it.
     <nav
       data-tour="tabbar"
@@ -42,23 +42,24 @@ export function TabBar({ active, onChange, fab }: { active: TabKey; onChange: (t
         WebkitBackdropFilter: 'blur(24px) saturate(180%)',
       }}
     >
-      {fab && <div className="flex justify-center pt-2">{fab}</div>}
       <div className="mx-auto flex w-full max-w-md items-stretch justify-around">
-      {TABS.map(({ key, label, Icon }) => {
+      {TABS.map(({ key, label, Icon }, i) => {
         const isActive = active === key
         const accent = TAB_ACCENT[key]
         return (
+          <Fragment key={key}>
+          {/* The camera sits in the middle of the row, so the bar takes half the height it used to. */}
+          {fab && i === TABS.length / 2 && <div className="flex shrink-0 items-center px-1">{fab}</div>}
           <button
-            key={key}
             onClick={() => onChange(key)}
             aria-current={isActive ? 'page' : undefined}
-            className="flex flex-1 items-center justify-center py-2 transition active:scale-95"
+            className="flex min-w-0 flex-1 items-center justify-center py-2 transition active:scale-95"
           >
             {/* Active tab = glass pill glowing in its own accent (--ux-accent-a is re-pointed per
                 tab so --ux-glow-sm picks up that tab's colour). Inactive keeps the bare icon+label. */}
             <span
               className={cn(
-                'flex flex-col items-center gap-1 rounded-2xl border px-3 py-1.5 transition-all duration-300',
+                'flex flex-col items-center gap-1 rounded-2xl border px-1.5 py-1.5 transition-all duration-300',
                 isActive ? '' : 'border-transparent',
               )}
               style={
@@ -74,13 +75,14 @@ export function TabBar({ active, onChange, fab }: { active: TabKey; onChange: (t
             >
               <Icon active={isActive} />
               <span
-                className={cn('text-caption transition-colors', isActive ? 'font-semibold' : 'text-text-muted')}
+                className={cn('text-caption transition-colors', isActive ? 'font-semibold' : 'text-text-secondary')}
                 style={isActive ? { color: accent.color, textShadow: `0 0 8px ${accent.glow}` } : undefined}
               >
                 {label}
               </span>
             </span>
           </button>
+          </Fragment>
         )
       })}
       </div>

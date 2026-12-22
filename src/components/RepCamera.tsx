@@ -58,7 +58,7 @@ export function RepCamera({ pattern, exercise, onUse, onClose }: { pattern: Coun
             const now = performance.now()
             const res = landmarker.detectForVideo(vid, now)
             const lm = res.landmarks[0]
-            const angle = lm ? jointAngle(pattern, lm) : null
+            const angle = lm ? jointAngle(pattern, lm, vid.videoWidth && vid.videoHeight ? vid.videoWidth / vid.videoHeight : 1) : null
             setInFrame(angle !== null)
             if (angle !== null) {
               const next = stepReps(state, pattern, angle, now)

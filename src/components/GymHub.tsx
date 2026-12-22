@@ -107,7 +107,7 @@ export function GymHub({ sessions, routines, onRoutines, onStart }: {
       {routines.length > 0 && (
         <div className="flex flex-wrap gap-1.5" aria-label="Start a routine now">
           {routines.map((r) => (
-            <button key={r.id} type="button" className="min-h-11 rounded-xl px-3 py-2 text-caption font-semibold" style={{ border: `1px solid ${lead?.id === r.id ? GYM : GYM + '66'}`, background: lead?.id === r.id ? `${GYM}33` : `${GYM}1a`, color: GYM }}
+            <button key={r.id} type="button" className="min-h-11 rounded-xl px-3 py-2 text-caption font-semibold" style={{ border: `1px solid ${lead?.id === r.id ? GYM : GYM + '66'}`, background: lead?.id === r.id ? `${GYM}33` : `${GYM}1a`, color: 'var(--color-gym-text)' }}
               onClick={() => { hapticTap(); onStart(newSession(new Date(), r.exercises)) }}>
               {lead?.id === r.id ? (today ? 'Today: ' : 'Up next: ') : 'Start '}{r.name}{lead?.id === r.id ? '' : ' now'}
             </button>

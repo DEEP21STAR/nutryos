@@ -63,11 +63,14 @@ export function TogetherMode({
   goals,
   avatarUrl,
   userId,
+  historyReady = true,
 }: {
   meals: Meal[]
   goals: Goals
   avatarUrl?: string | null
   userId: string | null
+  /** False until the full meal history has loaded, so a part-loaded streak is never shared. */
+  historyReady?: boolean
 }) {
   const [settings, setSettings] = useState(loadTogetherSettings)
   const [challenge, setChallenge] = useState<ChallengeType>('consistency')
@@ -104,7 +107,7 @@ export function TogetherMode({
     if (!userId || !household) return
     let cancelled = false
     const value = computeYourChallengeValue(challenge, meals, goals)
-    syncMyStat(userId, challenge, value)
+    ;(historyReady ? syncMyStat(userId, challenge, value) : Promise.resolve())
       .then(() => fetchHouseholdMembers(household.householdId, challenge, userId))
       .then((members) => {
         if (!cancelled) setRealMembers(members.map((m) => ({ userId: m.userId, name: m.displayName, avatar: m.avatar, value: m.value })))
@@ -115,7 +118,7 @@ export function TogetherMode({
     return () => {
       cancelled = true
     }
-  }, [userId, household, challenge, meals, goals])
+  }, [userId, household, challenge, meals, goals, historyReady])
 
   const effectiveDisplayName = household?.displayName || settings.displayName
   const effectiveShareLevel = household?.shareLevel ?? settings.shareLevel
@@ -394,7 +397,7 @@ function PodiumSlot({ entry, rank, unit }: { entry: LeaderboardEntry; rank: numb
         </span>
       )}
       <span className="text-data text-text-primary">
-        {entry.value} {unit}
+        {entry.value} {entry.value === 1 ? unit.replace(/s$/, '') : unit}
       </span>
       <div
         data-testid="podium-plinth"
@@ -432,7 +435,7 @@ function LeaderboardRow({ entry, rank, unit }: { entry: LeaderboardEntry; rank: 
         </span>
       )}
       <span className="shrink-0 text-data text-text-primary">
-        {entry.value} {unit}
+        {entry.value} {entry.value === 1 ? unit.replace(/s$/, '') : unit}
       </span>
     </li>
   )

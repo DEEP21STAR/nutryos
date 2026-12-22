@@ -13,18 +13,30 @@ const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty:
 
 /** Replaces spoken numbers with digits: "one hundred and twenty two and a half" -> "122.5", "sixty" -> "60". */
 export function numberWordsToDigits(input: string): string {
-  const tokens = input.toLowerCase().replace(/-/g, ' ').replace(/[,]/g, ' ').split(/\s+/).filter(Boolean)
+  const tokens = input.toLowerCase().replace(/-/g, ' ')
+    .replace(/,/g, ' ').replace(/[.!?](?=\s|$)/g, ' ').replace(/(\d)\s*[x×]\s*(?=\d)/g, '$1 x ').split(/\s+/).filter(Boolean)
   const out: string[] = []
   let i = 0
   while (i < tokens.length) {
     const t = tokens[i]
     if (!(t in ONES) && !(t in TENS) && t !== 'hundred') { out.push(t); i++; continue }
     let total = 0, current = 0, used = 0, j = i
+    // What the last number word was, so "sixty twelve" stays 60 and 12 instead of becoming 72.
+    let last: '' | 'unit' | 'ten' | 'hundred' = ''
     for (; j < tokens.length; j++) {
       const w = tokens[j]
-      if (w in ONES) { current += ONES[w]; used++ }
-      else if (w in TENS) { current += TENS[w]; used++ }
-      else if (w === 'hundred') { current = Math.max(current, 1) * 100; used++ }
+      if (w in ONES) {
+        if (last === 'unit' || (last === 'ten' && (ONES[w] === 0 || ONES[w] > 9))) break
+        current += ONES[w]; used++; last = 'unit'
+      } else if (w in TENS) {
+        // gym shorthand: "one twenty" = 120, "two forty" = 240
+        if (last === 'unit' && used === 1 && current >= 1 && current <= 3) current *= 100
+        else if (last === 'unit' || last === 'ten') break
+        current += TENS[w]; used++; last = 'ten'
+      } else if (w === 'hundred') {
+        if (last === 'hundred' || last === 'ten') break
+        current = Math.max(current, 1) * 100; used++; last = 'hundred'
+      }
       else if (w === 'and' && j + 1 < tokens.length && (tokens[j + 1] in ONES || tokens[j + 1] in TENS) && current >= 100) continue
       else break
     }
@@ -40,7 +52,14 @@ export function numberWordsToDigits(input: string): string {
 }
 
 const WEIGHT_UNIT = '(?:kg|kgs|kilo|kilos|kilogram|kilograms|k)'
+const POUND_UNIT = '(?:lb|lbs|pound|pounds)'
 const num = '(\\d+(?:\\.\\d+)?)'
+
+/** Everyday names people say for lifts, tried after the known names. Without these, "squat 100 for 5" would be filed under whatever exercise was open. */
+const SPOKEN_LIFTS: Record<string, string> = {
+  squat: 'Squat', bench: 'Bench press', deadlift: 'Deadlift', 'overhead press': 'Overhead press', 'shoulder press': 'Dumbbell shoulder press',
+  'push up': 'Push-up', pushup: 'Push-up', 'press up': 'Push-up', 'pull up': 'Pull-up', pullup: 'Pull-up', 'chin up': 'Chin-up', chinup: 'Chin-up',
+}
 
 /** `known` = exercise names to recognise (the person's own plus the built-in list); the longest name found wins. */
 export function parseSetPhrase(text: string, known: string[] = []): SpokenSet | null {
@@ -50,8 +69,12 @@ export function parseSetPhrase(text: string, known: string[] = []): SpokenSet | 
 
   let exercise: string | undefined
   for (const name of [...known].sort((a, b) => b.length - a.length)) {
-    const n = name.toLowerCase().trim()
-    if (n.length >= 3 && lower.includes(` ${n} `) ) { exercise = name; break }
+    const n = name.toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ').trim()
+    if (n.length >= 3 && (lower.includes(` ${n} `) || lower.includes(` ${n}s `))) { exercise = name; break }
+  }
+  if (!exercise) {
+    const hit = Object.keys(SPOKEN_LIFTS).sort((a, b) => b.length - a.length).find((n) => lower.includes(` ${n} `) || lower.includes(` ${n}s `))
+    if (hit) exercise = SPOKEN_LIFTS[hit]
   }
 
   let sets = 1, reps: number | undefined, weightKg: number | undefined
@@ -59,9 +82,20 @@ export function parseSetPhrase(text: string, known: string[] = []): SpokenSet | 
 
   const setsOf = new RegExp(`${num} sets? (?:of|x|times) ${num}`).exec(rest)
   if (setsOf) { sets = Math.round(Number(setsOf[1])); reps = Math.round(Number(setsOf[2])); rest = rest.replace(setsOf[0], ' ') }
+  // "8 reps for 3 sets", "3 sets 10 reps"
+  const setsOnly = setsOf ? null : new RegExp(`(?: for)? ${num} sets? `).exec(rest)
+  if (setsOnly) { sets = Math.round(Number(setsOnly[1])); rest = rest.replace(setsOnly[0], ' ') }
 
-  const w = new RegExp(`${num} ?${WEIGHT_UNIT} `).exec(rest) ?? new RegExp(`(?:at|with|using) ${num} `).exec(rest)
+  const lb = new RegExp(`${num} ?${POUND_UNIT} `).exec(rest)
+  if (lb) { weightKg = Math.round((Number(lb[1]) / 2.20462) * 10) / 10; rest = rest.replace(lb[0], ' ') }
+  const w = lb ? null : new RegExp(`${num} ?${WEIGHT_UNIT} `).exec(rest) ?? new RegExp(`(?:at|with|using) ${num} `).exec(rest)
   if (w) { weightKg = Number(w[1]); rest = rest.replace(w[0], ' ') }
+
+  else if (!lb && / body ?weight /.test(rest)) weightKg = 0
+
+  // With the weight said separately, "3 x 10" is sets x reps (on its own, "60 x 8" is weight x reps).
+  const cross = weightKg !== undefined && reps === undefined ? new RegExp(` ${num} (?:x|by) ${num} `).exec(rest) : null
+  if (cross && Number(cross[1]) <= 10) { sets = Math.round(Number(cross[1])); reps = Math.round(Number(cross[2])); rest = rest.replace(cross[0], ' ') }
 
   const r = new RegExp(`${num} (?:reps?|repetitions?|times) `).exec(rest) ?? new RegExp(`(?:for|of|x) ${num} `).exec(rest)
   if (r && reps === undefined) { reps = Math.round(Number(r[1])); rest = rest.replace(r[0], ' ') }

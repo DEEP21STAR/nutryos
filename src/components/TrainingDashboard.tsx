@@ -99,7 +99,7 @@ export function TrainingDashboard({ userId }: { userId: string }) {
   return (
     <section aria-label="Training trends" className="glass-card card-tone card-tone-violet mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-4 p-4" data-testid="training-dashboard">
       <header className="flex items-center gap-2">
-        <Dumbbell size={18} style={{ color: GYM }} aria-hidden="true" />
+        <Dumbbell size={18} style={{ color: 'var(--color-gym-text)' }} aria-hidden="true" />
         <div>
           <div className="text-caption uppercase tracking-wider text-text-tertiary">Training</div>
           <h2 className="text-base font-semibold text-text-primary">Your lifting trends</h2>

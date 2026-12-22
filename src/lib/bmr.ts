@@ -42,19 +42,32 @@ export function calculateTDEE(bmr: number, activityLevel: ActivityLevel): number
   return bmr * ACTIVITY_FACTORS[activityLevel]
 }
 
+/** Lowest daily target the wizard will set for weight loss: the usual general-guidance minimums, not personal medical advice. */
+export function minimumCalories(sex: Sex): number {
+  return sex === 'male' ? 1500 : 1200
+}
+
+function rawCalorieGoal(a: OnboardingAnswers): { raw: number; tdee: number } {
+  const tdee = calculateTDEE(calculateBMR(a.sex, a.weightKg, a.heightCm, a.age), a.activityLevel)
+  const delta = (a.goalRateKgPerWeek * KCAL_PER_KG) / 7
+  return { tdee, raw: tdee + (a.goalDirection === 'lose' ? -delta : a.goalDirection === 'gain' ? delta : 0) }
+}
+
+/** True when the chosen pace would have gone under the minimum, so the target was raised. */
+export function goalWasRaised(a: OnboardingAnswers): boolean {
+  const { raw, tdee } = rawCalorieGoal(a)
+  return a.goalDirection === 'lose' && raw < Math.min(minimumCalories(a.sex), tdee)
+}
+
 /**
  * Full pipeline: BMR -> TDEE -> goal-adjusted calorie target -> macro split.
  * Macro split matches the research brief: protein ~2g/kg bodyweight, fat ~25% of calories,
  * carbs fill the remainder — the same convention MyFitnessPal/MacroFactor-style tools use.
  */
 export function calculateGoals(answers: OnboardingAnswers): Goals {
-  const bmr = calculateBMR(answers.sex, answers.weightKg, answers.heightCm, answers.age)
-  const tdee = calculateTDEE(bmr, answers.activityLevel)
-
-  const dailyKcalDelta = (answers.goalRateKgPerWeek * KCAL_PER_KG) / 7
-  const signedDelta =
-    answers.goalDirection === 'lose' ? -dailyKcalDelta : answers.goalDirection === 'gain' ? dailyKcalDelta : 0
-  const calorieGoal = Math.round(tdee + signedDelta)
+  const { raw, tdee } = rawCalorieGoal(answers)
+  // Never below the minimum for weight loss, but never above what this person burns either.
+  const calorieGoal = Math.round(goalWasRaised(answers) ? Math.min(minimumCalories(answers.sex), tdee) : raw)
 
   const proteinGoalG = Math.round(answers.weightKg * 2)
   const fatGoalG = Math.round((calorieGoal * 0.25) / 9)

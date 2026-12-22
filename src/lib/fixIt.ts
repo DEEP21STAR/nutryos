@@ -307,6 +307,7 @@ function planClause(raw: string, items: readonly FoodItem[], foods: readonly Cur
 export function planFix(text: string, items: readonly FoodItem[], foods: readonly CuratedFood[], opts: PlanOptions = {}): FixPlan {
   const plan: FixPlan = { ops: [], unhandled: [], ask: null, notes: [] }
   const clauses = text
+    .replace(/\b(\d{1,3}),(\d{3})(?![\d,])/g, '$1$2') // "1,200g" is one number, not two clauses
     .split(SPLIT_CLAUSES)
     .map((s) => s.trim())
     .filter(Boolean)

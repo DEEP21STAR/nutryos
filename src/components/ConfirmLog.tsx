@@ -66,7 +66,7 @@ export function ConfirmLog({
    * so every existing call site (which really is always voice today) needs no change; only the
    * new barcode path passes 'barcode' explicitly. */
   photoDataUrl: string | null
-  logSource?: 'voice' | 'barcode' | 'repeat'
+  logSource?: 'voice' | 'typed' | 'barcode' | 'repeat'
   initialItems: FoodItem[]
   /** Already-logged meals (App.tsx's real Supabase-backed state), used only for the client-side
    * "you usually get X here" repeat-visit lookup (Phase 3, item 5) — no new query, no mutation. */
@@ -288,9 +288,9 @@ export function ConfirmLog({
           // as the Input Orb's voice option, not a blank/broken-image look.
           <div className="glass-card flex h-32 w-full items-start justify-center gap-2 pt-3 text-accent-ai shadow-[0_0_24px_4px_var(--glow-ai)]">
             <span className="text-2xl" aria-hidden>
-              🎙️
+              {logSource === 'typed' ? '⌨️' : '🎙️'}
             </span>
-            <span className="text-body">Logged by voice</span>
+            <span className="text-body">{logSource === 'typed' ? 'Typed in' : 'Logged by voice'}</span>
           </div>
         )}
         {/* Dark scrim keeps the detected-name chips legible over a PHOTO; the voice/barcode/repeat panels are plain cards and must not get it (it showed as a black band in the light theme). */}

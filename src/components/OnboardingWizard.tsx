@@ -3,7 +3,7 @@ import { TodayRing } from '@/components/TodayRing'
 import { saveFigureSex } from '@/lib/profileSex'
 import { saveBody } from '@/lib/profileBody'
 import { LookPicker } from '@/components/LookPicker'
-import { calculateGoals, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
+import { calculateGoals, goalWasRaised, type ActivityLevel, type GoalDirection, type OnboardingAnswers, type Sex } from '@/lib/bmr'
 import type { Goals } from '@/lib/types'
 
 const STEPS = ['welcome', 'name', 'sex', 'look', 'age', 'height', 'weight', 'target', 'activity', 'goal', 'review'] as const
@@ -236,9 +236,14 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
 
         {step === 'review' && computedGoals && (
           <StepCard title="Your plan is ready" subtitle="This is exactly what you'll see on Today, every day.">
-            <div className="flex justify-center py-2">
+            <div className="flex flex-col items-center py-2">
               <TodayRing totals={{ calories: 0, proteinG: 0, fatG: 0, carbsG: 0 }} goals={computedGoals} />
             </div>
+            {answers && goalWasRaised(answers) && (
+              <p className="text-center text-caption text-text-secondary" data-testid="goal-raised">
+                That pace would have meant eating very little, so we raised your target to {computedGoals.calorieGoal.toLocaleString()} kcal. Weight will come off more slowly. Talk to your doctor before eating less than this.
+              </p>
+            )}
           </StepCard>
         )}
       </div>
@@ -256,7 +261,7 @@ export function OnboardingWizard({ onComplete }: { onComplete: (goals: Goals, na
           onClick={() => (step === 'review' ? computedGoals && (sex && saveFigureSex(sex), saveBody({ heightCm: parseFloat(heightCm) || null, startWeightKg: parseFloat(weightKg) || null }), onComplete(computedGoals, name.trim())) : next())}
           disabled={!canAdvance[step]}
           className="flex-1 rounded-xl py-3 text-body font-semibold text-bg-primary transition-colors disabled:opacity-30"
-          style={{ background: themeColor, boxShadow: `0 0 20px -4px ${themeColor}` }}
+          style={{ background: themeColor, color: sex ? '#0a0a0f' : undefined, boxShadow: `0 0 20px -4px ${themeColor}` }}
         >
           {step === 'review' ? 'Start using NUTRYOS' : 'Continue'}
         </button>

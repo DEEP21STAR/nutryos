@@ -1,3 +1,4 @@
+import { ink } from '@/lib/ink'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Dumbbell, Pencil, Trash2 } from 'lucide-react'
 import { loadWeekPlan, progressionHint, todaysRoutine } from '@/lib/gymStats'
@@ -19,7 +20,7 @@ import { insertWorkout, WorkoutTableMissingError } from '@/lib/workoutsRepo'
 import { listWeightLogsSince } from '@/lib/weightRepo'
 import { loadLocalWeights, mergeWeights, validWeightKg } from '@/lib/weightLocal'
 import {
-  addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet, updateSet,
+  addSet, canonicalName, detectPRs, finishSession, lastTimeSets, loadSessions, newSession, normName, removeSet, touchSession, updateSet,
   saveSessions, sessionMinutes, sessionSetCount, sessionVolume, suggestExercises, validSet, upNext,
   loadRoutines, saveRoutines, routineFromSession, upsertRoutine, GYM_CHANGE_EVENT, START_WORKOUT_EVENT,
   type Routine, type StrengthSession,
@@ -29,7 +30,7 @@ const STRENGTH_COLOR = '#a78bfa'
 const REST_PRESETS = [60, 90, 120, 180]
 
 function kg(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1)
+  return String(Math.round(n * 100) / 100) // 21.25 kg plates are real: one decimal would log 21.3
 }
 
 function fmtDate(iso: string): string {
@@ -99,7 +100,7 @@ function StrengthLogInner({ userId }: { userId: string }) {
       <div className="glass-card card-tone card-tone-violet mx-4 mt-3 flex w-[calc(100%-2rem)] flex-col gap-2 p-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Dumbbell size={18} style={{ color: STRENGTH_COLOR, filter: `drop-shadow(0 0 5px ${STRENGTH_COLOR})` }} />
+            <Dumbbell size={18} style={{ color: ink(STRENGTH_COLOR), filter: `drop-shadow(0 0 5px ${STRENGTH_COLOR})` }} />
             <span className="text-body font-semibold">Strength</span>
           </div>
           <span className="text-caption text-text-tertiary">
@@ -132,7 +133,7 @@ function StrengthLogInner({ userId }: { userId: string }) {
             setOpen(true)
           }}
           className="min-h-11 rounded-xl border py-2.5 text-caption font-semibold transition active:scale-95"
-          style={{ borderColor: `${STRENGTH_COLOR}66`, backgroundColor: `${STRENGTH_COLOR}1a`, color: STRENGTH_COLOR }}
+          style={{ borderColor: `${STRENGTH_COLOR}66`, backgroundColor: `${STRENGTH_COLOR}1a`, color: ink(STRENGTH_COLOR) }}
         >
           {active ? 'Resume session' : '+ Start a strength session'}
         </button>
@@ -247,7 +248,8 @@ function SessionSheet({
     hapticCelebrate(); fireConfetti()
     clearTimeout(prTimer.current); prTimer.current = setTimeout(() => setPr(null), 4500)
   }
-  const update = (next: StrengthSession) => {
+  const update = (changed: StrengthSession) => {
+    const next = touchSession(changed)
     const all = sessions.map((s) => (s.id === next.id ? next : s))
     onChange(all)
     celebrate(next, all)
@@ -293,7 +295,7 @@ function SessionSheet({
       return
     }
     stopRest()
-    const done = finishSession(session)
+    const done = touchSession(finishSession(session))
     onChange(sessions.map((s) => (s.id === done.id ? done : s)))
     setSummary(done)
   }
@@ -320,7 +322,7 @@ function SessionSheet({
           </div>
           {prs.length > 0 ? (
             <div className="rounded-xl border p-3" style={{ borderColor: `${STRENGTH_COLOR}66` }}>
-              <p className="mb-1 text-caption font-semibold" style={{ color: STRENGTH_COLOR }}>New personal records</p>
+              <p className="mb-1 text-caption font-semibold" style={{ color: ink(STRENGTH_COLOR) }}>New personal records</p>
               {prs.map((p, i) => (
                 <p key={i} className="text-caption text-text-secondary">{p.exercise}: {p.kind} {kg(p.value)} kg</p>
               ))}
@@ -338,13 +340,13 @@ function SessionSheet({
               <button
                 disabled={!routineFromSession(summary, routineName)}
                 onClick={() => { const r = routineFromSession(summary, routineName); if (r) { onSaveRoutine(r); setRoutineSaved(true) } }}
-                className="rounded-lg px-3 py-2 text-body font-semibold disabled:opacity-40" style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
+                className="rounded-lg px-3 py-2 text-body font-semibold disabled:opacity-40" style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: ink(STRENGTH_COLOR) }}>
                 Save
               </button>
             </div>
             {routineSaved && <p role="status" className="mt-1 text-caption text-text-tertiary">Routine saved. Start it from the Strength card next time.</p>}
           </div>
-          <button onClick={onClose} className="rounded-xl border py-3 text-body font-semibold" style={{ borderColor: `${STRENGTH_COLOR}66`, color: STRENGTH_COLOR }}>
+          <button onClick={onClose} className="rounded-xl border py-3 text-body font-semibold" style={{ borderColor: `${STRENGTH_COLOR}66`, color: ink(STRENGTH_COLOR) }}>
             Done
           </button>
         </div>
@@ -372,7 +374,7 @@ function SessionSheet({
       <div className="glass flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top,0px)+12px)] pb-3">
         <button onClick={onClose} className="text-caption text-text-tertiary">Close</button>
         <h2 className="text-caption uppercase tracking-wide text-text-secondary">Strength · {sessionMinutes(session)} min</h2>
-        <button onClick={finish} className="text-caption font-semibold" style={{ color: STRENGTH_COLOR }}>Finish</button>
+        <button onClick={finish} className="text-caption font-semibold" style={{ color: ink(STRENGTH_COLOR) }}>Finish</button>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
@@ -394,7 +396,7 @@ function SessionSheet({
             {camPattern && (
               <button type="button" onClick={() => setCamOpen(true)} data-testid="open-rep-camera"
                 className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-body font-semibold"
-                style={{ borderColor: `${STRENGTH_COLOR}66`, color: STRENGTH_COLOR, background: `${STRENGTH_COLOR}12` }}>
+                style={{ borderColor: `${STRENGTH_COLOR}66`, color: ink(STRENGTH_COLOR), background: `${STRENGTH_COLOR}12` }}>
                 Count reps with the camera
               </button>
             )}
@@ -418,7 +420,7 @@ function SessionSheet({
             <div className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Up next">
               <span className="text-caption text-text-tertiary">Up next:</span>
               {upNext(session).map((n) => (
-                <button key={n} onClick={() => pickExercise(n)} className="rounded-full border px-2.5 py-1 text-caption" style={{ borderColor: `${STRENGTH_COLOR}66`, color: STRENGTH_COLOR }}>
+                <button key={n} onClick={() => pickExercise(n)} className="rounded-full border px-2.5 py-1 text-caption" style={{ borderColor: `${STRENGTH_COLOR}66`, color: ink(STRENGTH_COLOR) }}>
                   {n}
                 </button>
               ))}
@@ -470,7 +472,7 @@ function SessionSheet({
                 </div>
               </div>
               <button onClick={add} disabled={!canAdd} className="w-full rounded-lg px-4 py-3 text-body font-semibold disabled:opacity-40"
-                style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
+                style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: ink(STRENGTH_COLOR) }}>
                 Add set
               </button>
             </div>
@@ -560,7 +562,7 @@ function SetRow({ index, weightKg, reps, onSave, onDelete }: { index: number; we
         </label>
       </div>
       <div className="flex gap-2">
-        <button type="button" disabled={!ok} onClick={() => { onSave(wn, rn); setEditing(false) }} className="min-h-11 flex-1 rounded-xl px-3 text-body font-semibold disabled:opacity-40" style={{ background: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>Save</button>
+        <button type="button" disabled={!ok} onClick={() => { onSave(wn, rn); setEditing(false) }} className="min-h-11 flex-1 rounded-xl px-3 text-body font-semibold disabled:opacity-40" style={{ background: `${STRENGTH_COLOR}33`, color: ink(STRENGTH_COLOR) }}>Save</button>
         <button type="button" onClick={() => setEditing(false)} className="min-h-11 flex-1 rounded-xl border border-white/10 px-3 text-body text-text-secondary">Cancel</button>
         <button type="button" onClick={onDelete} aria-label={`Delete set ${index + 1}`} className="min-h-11 rounded-xl border border-white/10 px-3 text-body text-text-secondary"><Trash2 size={16} /></button>
       </div>
@@ -635,7 +637,7 @@ function CountAsWorkout({ userId, minutes }: { userId: string; minutes: number }
           <label htmlFor="cw-w" className="mb-1 block text-caption text-text-tertiary">Your weight (kg)</label>
           <input id="cw-w" type="number" inputMode="decimal" min={20} step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} className="w-full rounded-lg border border-white/10 bg-bg-primary px-3 py-2 text-body" />
         </div>
-        <button disabled={!ok || busy} onClick={add} className="rounded-lg px-3 py-2 text-body font-semibold disabled:opacity-40" style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: STRENGTH_COLOR }}>
+        <button disabled={!ok || busy} onClick={add} className="rounded-lg px-3 py-2 text-body font-semibold disabled:opacity-40" style={{ backgroundColor: `${STRENGTH_COLOR}33`, color: ink(STRENGTH_COLOR) }}>
           {busy ? 'Adding…' : ok ? `Add ${kcal} kcal` : 'Add'}
         </button>
       </div>

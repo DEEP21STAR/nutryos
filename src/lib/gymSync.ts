@@ -7,7 +7,7 @@ import { loadWeekPlan, loadWeekPlanAt, saveWeekPlan, EMPTY_PLAN, type WeekPlan }
 
 /**
  * Cloud backup for gym data. Local-first: the app always works from this device's storage, and this
- * module merges that with one `gym_state` row per user. A merge never loses a set: sessions and
+ * module merges that with one `gym_state` row per user. A merge never loses a session: sessions and
  * routines are unioned by id, things the user deleted stay deleted (tombstones), and the weekly plan
  * keeps whichever edit is newer. If the table has not been created yet the app says so and carries on.
  */
@@ -22,8 +22,10 @@ export interface GymBlob {
 
 const setCount = (s: StrengthSession) => s.exercises.reduce((n, e) => n + e.sets.length, 0)
 
-/** Prefer the version of the same session that has more sets, then the finished one, then the local one. */
+/** Newest edit wins (so a deleted set stays deleted). Without edit times: more sets, then the finished one, then the local one. */
 function pickSession(local: StrengthSession, remote: StrengthSession): StrengthSession {
+  const la = Date.parse(local.editedAt ?? '') || 0, ra = Date.parse(remote.editedAt ?? '') || 0
+  if (la !== ra) return la > ra ? local : remote
   const a = setCount(local), b = setCount(remote)
   if (a !== b) return a > b ? local : remote
   if (!!local.endedAt !== !!remote.endedAt) return local.endedAt ? local : remote
@@ -102,10 +104,12 @@ function rowToBlob(r: Row): GymBlob {
 }
 
 let inFlight: Promise<GymSyncStatus> | null = null
+let queued: Promise<GymSyncStatus> | null = null
 
 /** Pull, merge, write back to this device, then upload the merged result. Safe to call often. */
 export function syncGymNow(userId: string): Promise<GymSyncStatus> {
-  if (inFlight) return inFlight
+  // A change made while an upload is running is not in that upload: run once more straight after it.
+  if (inFlight) return (queued ??= inFlight.then(() => { queued = null; return syncGymNow(userId) }))
   inFlight = (async (): Promise<GymSyncStatus> => {
     try {
       const { data, error } = await supabase.from('gym_state').select('*').eq('user_id', userId).maybeSingle()

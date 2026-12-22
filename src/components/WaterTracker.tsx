@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { ink } from '@/lib/ink'
+import { useEffect, useState } from 'react'
 import { Droplet } from 'lucide-react'
 import { addWaterMl, getTodayWaterMl, WATER_GOAL_ML } from '@/lib/waterTracking'
 import { hapticTap } from '@/lib/haptics'
@@ -15,6 +16,12 @@ const QUICK_ADD = [
  * components need to share, so it doesn't need App.tsx threading it through. */
 export function WaterTracker() {
   const [ml, setMl] = useState(getTodayWaterMl)
+  // re-read on any change, including App's new-day signal, so yesterday's water is not shown as today's
+  useEffect(() => {
+    const on = () => setMl(getTodayWaterMl())
+    window.addEventListener('nutrios-water', on)
+    return () => window.removeEventListener('nutrios-water', on)
+  }, [])
   const pct = Math.min(100, (ml / WATER_GOAL_ML) * 100)
 
   function handleAdd(amount: number) {
@@ -27,7 +34,7 @@ export function WaterTracker() {
     <div className="glass-card card-tone card-tone-water mx-4 mt-4 flex w-[calc(100%-2rem)] flex-col gap-3 p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Droplet size={18} style={{ color: WATER_COLOR, filter: `drop-shadow(0 0 5px ${WATER_COLOR})` }} />
+          <Droplet size={18} style={{ color: ink(WATER_COLOR), filter: `drop-shadow(0 0 5px ${WATER_COLOR})` }} />
           <span className="text-body font-semibold">Water</span>
         </div>
         <span className="text-caption text-text-tertiary">
@@ -47,7 +54,7 @@ export function WaterTracker() {
                 key={q.label}
                 onClick={() => handleAdd(q.ml)}
                 className="min-h-11 flex-1 rounded-xl border px-1 py-2 text-caption font-semibold transition active:scale-95"
-                style={{ borderColor: `${WATER_COLOR}66`, backgroundColor: `${WATER_COLOR}1a`, color: WATER_COLOR }}
+                style={{ borderColor: `${WATER_COLOR}66`, backgroundColor: `${WATER_COLOR}1a`, color: ink(WATER_COLOR) }}
               >
                 +{q.label} ({q.ml}ml)
               </button>

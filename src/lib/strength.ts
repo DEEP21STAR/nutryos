@@ -23,6 +23,7 @@ export interface StrengthSession {
   id: string
   startedAt: string
   endedAt?: string // set when the session is finished
+  editedAt?: string // last change on any device, so the cloud merge keeps the newest version (missing on older sessions)
   exercises: StrengthExerciseLog[]
   plan?: string[] // exercises planned from a routine, shown as "up next" until each has a set
 }
@@ -323,6 +324,11 @@ export function updateSet(session: StrengthSession, exercise: string, index: num
     sameName(e.name, exercise) ? { ...e, sets: e.sets.map((s, i) => (i === index ? { ...s, weightKg, reps } : s)) } : e,
   )
   return { ...session, exercises }
+}
+
+/** Stamps a change made by the user, so a deleted or corrected set is not undone by an older copy in the cloud. */
+export function touchSession(session: StrengthSession, now = new Date()): StrengthSession {
+  return { ...session, editedAt: now.toISOString() }
 }
 
 export function finishSession(session: StrengthSession, now = new Date()): StrengthSession {

@@ -1,3 +1,4 @@
+import { ink } from '@/lib/ink'
 const RING_COLOR = '#00e5a0'
 
 /**
@@ -46,7 +47,7 @@ export function SettingsMenuButton({ onClick }: { onClick: () => void }) {
       </span>
       <span
         className="text-caption font-bold tracking-[0.15em]"
-        style={{ color: RING_COLOR, textShadow: `0 0 8px ${RING_COLOR}b3` }}
+        style={{ color: ink(RING_COLOR), textShadow: `0 0 8px ${RING_COLOR}b3` }}
       >
         MENU
       </span>

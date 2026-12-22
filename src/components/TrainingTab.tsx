@@ -37,7 +37,7 @@ function PersonalBests({ userId }: { userId: string }) {
                 <p className="text-[11px] text-text-tertiary">Heaviest {r.heaviestKg} kg · {fmtDay(r.heaviestAt)} · {r.sessions} {r.sessions === 1 ? 'session' : 'sessions'}</p>
               </div>
               <div className="text-right">
-                <p className="text-base font-bold tabular-nums" style={{ color: GYM }}>{Math.round(r.best1RM)} kg</p>
+                <p className="text-base font-bold tabular-nums" style={{ color: 'var(--color-gym-text)' }}>{Math.round(r.best1RM)} kg</p>
                 <p className="text-[11px] text-text-tertiary">est. 1 rep max · {fmtDay(r.best1RMAt)}</p>
               </div>
             </li>
@@ -88,7 +88,7 @@ function WeightCard({ logs, onLogWeight }: { logs: WeightLog[] | null; onLogWeig
           <WeightSummaryTiles logs={sorted} />
           <WeightLine points={sorted} />
         </>)}
-      <button type="button" onClick={onLogWeight} className="min-h-11 rounded-xl border px-3 py-2 text-caption font-semibold" style={{ borderColor: `${GYM}66`, color: GYM, backgroundColor: `${GYM}14` }}>
+      <button type="button" onClick={onLogWeight} className="min-h-11 rounded-xl border px-3 py-2 text-caption font-semibold" style={{ borderColor: `${GYM}66`, color: 'var(--color-gym-text)', backgroundColor: `${GYM}14` }}>
         Log weight or measurements
       </button>
     </section>
@@ -100,11 +100,13 @@ export function TrainingTab({ userId, onLogWeight }: { userId: string; onLogWeig
   const logs = useWeights(userId)
   const latest = logs && logs.length ? [...logs].sort((a, b) => Date.parse(a.loggedAt) - Date.parse(b.loggedAt))[logs.length - 1].weightKg : null
   return (
-    <div className="flex min-w-0 flex-col pb-4">
-      <BodyCard latestWeightKg={latest} />
+    <div className="flex min-w-0 flex-col pb-4 lg:grid lg:grid-cols-2 lg:items-start">
+      <div className="contents lg:flex lg:min-w-0 lg:flex-col">
+        <BodyCard latestWeightKg={latest} />
+        <PersonalBests userId={userId} />
+        <WeightCard logs={logs} onLogWeight={onLogWeight} />
+      </div>
       <TrainingDashboard userId={userId} />
-      <PersonalBests userId={userId} />
-      <WeightCard logs={logs} onLogWeight={onLogWeight} />
     </div>
   )
 }

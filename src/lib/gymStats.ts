@@ -34,7 +34,7 @@ export function weeklyVolume(sessions: StrengthSession[], weeks = 8, now = new D
 export function weekStreak(sessions: StrengthSession[], now = new Date()): number {
   const weeks = new Set(finished(sessions).map((s) => weekStart(new Date(s.startedAt)).getTime()))
   let cur = weekStart(now).getTime()
-  if (!weeks.has(cur)) cur -= 7 * 864e5
+  if (!weeks.has(cur)) cur = weekStart(new Date(cur - 864e5)).getTime() // not -7 days: a clock change makes that miss Monday 00:00
   let n = 0
   while (weeks.has(cur)) { n++; cur = weekStart(new Date(cur - 864e5)).getTime() }
   return n
@@ -151,7 +151,7 @@ export function progressionHint(lastSets: { weightKg: number; reps: number }[] |
   const top = Math.max(...sets.map((s) => s.weightKg))
   const atTop = sets.filter((s) => s.weightKg === top)
   const minReps = Math.min(...atTop.map((s) => s.reps))
-  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10))
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100))
   if (minReps >= topReps) {
     const step = top >= 60 ? 2.5 : top >= 20 ? 1.25 : 0.5
     const w = Math.round((top + step) * 100) / 100
@@ -216,7 +216,8 @@ export function personalBests(sessions: StrengthSession[]): PersonalBest[] {
       if (!seenHere.has(key)) { pb.sessions++; seenHere.add(key) }
       for (const set of e.sets) {
         const est = epley1RM(set.weightKg, set.reps)
-        if (est > pb.best1RM) { pb.best1RM = Math.round(est * 10) / 10; pb.best1RMAt = s.startedAt }
+        const est1 = Math.round(est * 10) / 10 // compare like with like, or repeating a best would move its date
+        if (est1 > pb.best1RM) { pb.best1RM = est1; pb.best1RMAt = s.startedAt }
         if (set.weightKg > pb.heaviestKg) { pb.heaviestKg = set.weightKg; pb.heaviestAt = s.startedAt }
       }
     }
