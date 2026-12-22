@@ -43,7 +43,7 @@ export function MealTimeline({ meals, onAddMeal }: { meals: Meal[]; onAddMeal?: 
             className="w-full max-w-xs min-h-12 rounded-xl py-3 text-body font-bold transition active:scale-95"
             style={{
               background: 'var(--ux-accent-a)',
-              color: '#04140d',
+              color: 'var(--color-bg-primary)',
               boxShadow: 'var(--ux-glow-sm)',
             }}
           >

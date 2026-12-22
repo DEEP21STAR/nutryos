@@ -25,7 +25,8 @@ import { startGymSync } from '@/lib/gymSync'
 import { useIsDesktop } from '@/lib/useIsDesktop'
 import { TabBar, type TabKey } from '@/components/TabBar'
 import { WhetuFooter } from '@/components/WhetuFooter'
-import { SplashScreen } from '@/components/SplashScreen'
+import { Intro } from '@/components/Intro'
+import { PLAY_INTRO_EVENT } from '@/lib/introStyle'
 import { SettingsMenuButton } from '@/components/SettingsMenuButton'
 import { CoachmarkTour } from '@/components/CoachmarkTour'
 import { HelpCarousel } from '@/components/HelpCarousel'
@@ -155,6 +156,12 @@ export default function App() {
   const [userId, setUserId] = useState<string | null>(null)
   const [authError, setAuthError] = useState<string | null>(null)
   const [showSplash, setShowSplash] = useState(true)
+  // Settings' "Play it now": back to the top of Today, so the film can land on the real ring
+  useEffect(() => {
+    const play = () => { setShowSettings(false); setActiveTab('today'); window.scrollTo(0, 0); setShowSplash(true) }
+    window.addEventListener(PLAY_INTRO_EVENT, play)
+    return () => window.removeEventListener(PLAY_INTRO_EVENT, play)
+  }, [])
   const isDesktop = useIsDesktop()
   // null = still loading (or genuinely not onboarded yet); DEFAULT_GOALS is only ever used as a
   // placeholder while this resolves, never persisted or shown as if it were the real target.
@@ -666,7 +673,7 @@ export default function App() {
   const glanceEl = <TodayGlance totals={totals} goals={goals ?? DEFAULT_GOALS} caloriesBurned={caloriesBurned} mealCount={meals.length} />
   return (
     <>
-      {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+      {showSplash && <Intro onDone={() => setShowSplash(false)} />}
       {needsOnboarding ? (
         <Suspense fallback={<ScreenFallback />}>
           <OnboardingWizard onComplete={handleOnboardingComplete} />

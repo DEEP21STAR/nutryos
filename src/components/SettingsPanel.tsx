@@ -3,6 +3,7 @@ import { LookSettings } from '@/components/LookPicker'
 import { useEffect, useState } from 'react'
 import { Images, Zap, Palette, Snowflake, Crown, ShieldCheck, Download, FlaskConical, CircleHelp } from 'lucide-react'
 import { applyTheme, type Theme } from '@/lib/theme'
+import { loadIntroStyle, requestIntro, saveIntroStyle, type IntroStyle } from '@/lib/introStyle'
 import { applyAccentColor, ACCENT_PRESETS, type AccentColor } from '@/lib/accentColor'
 import { AvatarPicker } from '@/components/AvatarPicker'
 import { isPremiumUnlocked, setPremiumUnlocked } from '@/lib/premium'
@@ -66,6 +67,7 @@ export function SettingsPanel({
   onOpenHelp,
   onReplayTour,
 }: SettingsPanelProps) {
+  const [introStyle, setIntroStyle] = useState<IntroStyle>(loadIntroStyle)
   const [checkState, setCheckState] = useState<'idle' | 'checking' | 'up-to-date'>('idle')
   const [nameInput, setNameInput] = useState(displayName ?? '')
   const [savingName, setSavingName] = useState(false)
@@ -232,6 +234,24 @@ export function SettingsPanel({
               </button>
             ))}
           </div>
+
+          <h4 className="mt-5 text-body font-semibold">Opening</h4>
+          <p className="mb-2 mt-1 text-caption text-text-tertiary">Plays when NUTRYOS starts. The full version plays once, then a short one.</p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Opening">
+            {(['cinematic', 'classic'] as const).map((opt) => (
+              <button
+                key={opt}
+                aria-pressed={introStyle === opt}
+                onClick={() => { saveIntroStyle(opt); setIntroStyle(opt); flashToast(`${opt === 'cinematic' ? 'Cinematic' : 'Classic'} opening saved`) }}
+                className={`rounded-xl border px-4 py-3 text-body capitalize transition-colors ${
+                  introStyle === opt ? 'border-accent-health bg-accent-health/10 text-text-primary' : 'border-white/10 bg-bg-secondary text-text-secondary'
+                }`}
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+          <button onClick={requestIntro} className="mt-2 min-h-11 w-full rounded-xl border border-white/10 px-4 py-2 text-body font-semibold text-text-primary">Play it now</button>
 
           <div className="flex flex-col gap-2">
             <span className="text-caption text-text-tertiary">Accent color</span>

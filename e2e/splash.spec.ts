@@ -13,6 +13,7 @@ test('greeting splash shows the greeting and has no progress dashes', async ({ p
   await page.addInitScript(() => {
     try {
       localStorage.clear()
+      localStorage.setItem('nutryos.introStyle.v1', 'classic')
     } catch {
       /* ignore */
     }
@@ -32,6 +33,7 @@ test('category tour (first run) still shows its six progress dashes after the gr
   await page.addInitScript(() => {
     try {
       localStorage.clear()
+      localStorage.setItem('nutryos.introStyle.v1', 'classic')
     } catch {
       /* ignore */
     }
@@ -44,6 +46,7 @@ test('splash aurora backdrop is decorative: present, non-interactive, and never 
   await page.addInitScript(() => {
     try {
       localStorage.clear()
+      localStorage.setItem('nutryos.introStyle.v1', 'classic')
     } catch {
       /* ignore */
     }
@@ -67,6 +70,7 @@ for (const width of [320, 390]) {
     await page.addInitScript(() => {
       try {
         localStorage.clear()
+        localStorage.setItem('nutryos.introStyle.v1', 'classic')
       } catch {
         /* ignore */
       }
@@ -92,6 +96,7 @@ test('the intro stays a dark stage in the light theme (greeting must not vanish 
   await page.addInitScript(() => {
     try {
       localStorage.clear()
+      localStorage.setItem('nutryos.introStyle.v1', 'classic')
       localStorage.setItem('nutrios.theme.v1', 'light')
     } catch {
       /* ignore */
