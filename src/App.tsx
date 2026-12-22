@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { InputOrbButton } from '@/components/InputOrbButton'
 import { CaptureSheet, type PhotoConsent } from '@/components/CaptureSheet'
 import { CloudAiConsentSheet } from '@/components/CloudAiConsentSheet'
+import { StreakPlant } from '@/components/StreakPlant'
 import { DayRing } from '@/components/DayRing'
 import { isLoggedOn, mergeMeals, whatNextLine } from '@/lib/stats'
 import { HealthyScoreGauge } from '@/components/HealthyScoreGauge'
@@ -81,7 +82,7 @@ import { parseFoodTextPrivate } from '@/lib/privateTextParser'
 import { applyFixOps, planFix } from '@/lib/fixIt'
 import { loadCuratedFoods } from '@/lib/curatedFoods'
 import { fireConfetti } from '@/lib/confetti'
-import { loadEffects } from '@/lib/effects'
+import { loadEffects, useEffects } from '@/lib/effects'
 import { playMealLight } from '@/lib/mealLight'
 import { prefersReducedMotion } from '@/lib/utils'
 import { playScanSuccessPing } from '@/lib/chime'
@@ -107,6 +108,7 @@ type Stage = 'idle' | 'mode-select' | 'camera' | 'photo-consent' | 'voice' | 'me
  * built — this round only replaced the mock data layer with real calls.
  */
 export default function App() {
+  const effects = useEffects()
   const [activeTab, setActiveTab] = useState<TabKey>('today')
   // On-device fallback progress (model download %, "running on-device", etc.) — shown on the
   // identifying overlay only while that path is actually in use, so the common Ollama-reachable
@@ -820,6 +822,7 @@ export default function App() {
           <div className="flex min-w-0 flex-col">
           {/* Phase 4 — achievements computed from real meal history, see the component's own
               header comment for what's real vs. demo. */}
+          {effects === 'magic' && historyLoaded && <StreakPlant meals={allMeals} />}
           <Achievements historyReady={historyLoaded} meals={allMeals} goals={goals ?? DEFAULT_GOALS} displayName={displayName} />
           </div>
         </div>

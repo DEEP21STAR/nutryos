@@ -1261,3 +1261,22 @@ body,
 /* Setup ruler */
 .ruler { scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent); }
 .ruler::-webkit-scrollbar { display: none; }
+
+/* Streak plant, wrapped badges, breathing guide */
+.sp-seed { animation: spSeed 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes spSeed { 50% { transform: scale(1.3); } }
+.ach-gift svg { animation: achGift 2.8s ease-in-out infinite; filter: drop-shadow(0 6px 14px rgb(0 229 160 / 0.4)); }
+@keyframes achGift { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-7deg); } 84% { transform: rotate(6deg); } 92% { transform: rotate(-3deg); } }
+.ach-opened { animation: achOpened .75s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes achOpened { from { transform: scale(.55) rotate(-6deg); opacity: 0; } }
+.rest-breath { position: relative; display: grid; place-items: center; height: 148px; margin-bottom: 10px; }
+.rest-breath > span { grid-area: 1 / 1; }
+.rb-halo, .rb-core { width: 132px; height: 132px; border-radius: 50%; animation: rbBreath 10s infinite both; }
+.rb-halo { background: radial-gradient(circle, color-mix(in srgb, var(--breath) 42%, transparent), transparent 70%); }
+.rb-core { width: 104px; height: 104px; border: 2px solid var(--breath); background: color-mix(in srgb, var(--breath) 14%, transparent); }
+.rb-word { font-weight: 600; font-size: 1rem; color: var(--color-text-primary); animation: rbIn 10s infinite both; }
+.rb-out { animation-name: rbOut; }
+@keyframes rbBreath { 0% { transform: scale(.72); animation-timing-function: cubic-bezier(.4, 0, .4, 1); } 40% { transform: scale(1.08); animation-timing-function: cubic-bezier(.4, 0, .4, 1); } 100% { transform: scale(.72); } }
+@keyframes rbIn { 0% { opacity: 0; } 5%, 35% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@keyframes rbOut { 0%, 40% { opacity: 0; } 46%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sp-seed, .ach-gift svg, .ach-opened { animation: none; } }

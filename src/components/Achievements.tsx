@@ -5,6 +5,7 @@ import { computeBadges, getNewlyEarnedBadges, type Badge } from '@/lib/achieveme
 import { cn } from '@/lib/utils'
 import { fireConfetti, fireStreakConfetti, fireBullseyeConfetti } from '@/lib/confetti'
 import { hapticCelebrate, hapticTap } from '@/lib/haptics'
+import { loadEffects, useEffects } from '@/lib/effects'
 import { MilestoneShareCard } from '@/components/MilestoneShareCard'
 
 /**
@@ -14,9 +15,26 @@ import { MilestoneShareCard } from '@/components/MilestoneShareCard'
  * decorative bar. See achievements.ts's own header comment for why this is fully client-computed
  * rather than backed by a new Supabase table/column.
  */
+const WRAPPED_KEY = 'nutryos.badges.wrapped.v1'
+function loadWrapped(): string[] {
+  try { const v = JSON.parse(localStorage.getItem(WRAPPED_KEY) ?? '[]'); return Array.isArray(v) ? v : [] } catch { return [] }
+}
+function saveWrapped(ids: string[]) {
+  try { localStorage.setItem(WRAPPED_KEY, JSON.stringify(ids)) } catch { /* storage blocked: it just will not stay wrapped */ }
+}
+function celebrate(badges: Badge[]) {
+  // One burst however many badges land together (a new phone earns its whole history at once).
+  if (badges.some((b) => b.celebration === 'streak')) fireStreakConfetti()
+  else if (badges.some((b) => b.celebration === 'bullseye')) fireBullseyeConfetti()
+  else fireConfetti()
+  hapticCelebrate()
+}
+
 export function Achievements({ meals, goals, displayName, historyReady = true }: { meals: Meal[]; goals: Goals; displayName?: string | null; historyReady?: boolean }) {
   const badges = useMemo(() => computeBadges(meals, goals), [meals, goals])
   const earnedCount = badges.filter((b) => b.earned).length
+  const magic = useEffects() === 'magic'
+  const [wrapped, setWrapped] = useState<string[]>(loadWrapped)
   const [sharingBadge, setSharingBadge] = useState<Badge | null>(null)
 
   // Fire a celebration exactly once per newly-earned badge (per device — see achievements.ts).
@@ -25,11 +43,15 @@ export function Achievements({ meals, goals, displayName, historyReady = true }:
     if (!historyReady) return
     const newly = getNewlyEarnedBadges(badges)
     if (newly.length === 0) return
-    // One burst however many badges land together (a new phone earns its whole history at once).
-    if (newly.some((b) => b.celebration === 'streak')) fireStreakConfetti()
-    else if (newly.some((b) => b.celebration === 'bullseye')) fireBullseyeConfetti()
-    else fireConfetti()
-    hapticCelebrate()
+    // One or two new badges arrive wrapped, to be opened by hand. More than that is an old history on a new phone.
+    if (loadEffects() === 'magic' && newly.length <= 2) {
+      const ids = [...new Set([...loadWrapped(), ...newly.map((b) => b.id)])]
+      saveWrapped(ids)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWrapped(ids)
+      return
+    }
+    celebrate(newly)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meals, goals, historyReady])
 
@@ -46,6 +68,10 @@ export function Achievements({ meals, goals, displayName, historyReady = true }:
           <BadgeCard
             key={badge.id}
             badge={badge}
+            onUnwrap={magic && badge.earned && wrapped.includes(badge.id) ? () => {
+              const ids = wrapped.filter((id) => id !== badge.id)
+              saveWrapped(ids); setWrapped(ids); celebrate([badge])
+            } : undefined}
             onShare={
               badge.earned
                 ? () => {
@@ -83,10 +109,23 @@ const MEDAL_C = 2 * Math.PI * MEDAL_R
  * "4/7" count is still printed under it. Earned badges get a full emerald ring, an orbiting
  * spark, a lit card and a slow sheen. All motion is disabled under prefers-reduced-motion (CSS).
  */
-function BadgeCard({ badge, onShare }: { badge: Badge; onShare?: () => void }) {
+function BadgeCard({ badge, onShare, onUnwrap }: { badge: Badge; onShare?: () => void; onUnwrap?: () => void }) {
+  const [opened, setOpened] = useState(false)
   const gradId = useId().replace(/:/g, '')
   const pct = badge.earned ? 100 : Math.min(100, (badge.progressCurrent / Math.max(1, badge.progressTarget)) * 100)
   const offset = MEDAL_C * (1 - pct / 100)
+  if (onUnwrap) {
+    return (
+      <button onClick={() => { setOpened(true); onUnwrap() }} className="glass-card ach-card ach-gift relative flex min-h-[176px] flex-col items-center justify-center gap-3 overflow-hidden p-3 text-center">
+        <svg viewBox="0 0 64 64" className="h-16 w-16" aria-hidden="true">
+          <rect x="10" y="28" width="44" height="28" rx="5" fill="#0d9f8a" /><rect x="7" y="19" width="50" height="13" rx="4" fill="#12c7a2" />
+          <path d="M28 19h8v37h-8z" fill="#ffd36b" /><path d="M32 19C22 4 9 11 18 18Q23 21 32 19ZM32 19C42 4 55 11 46 18Q41 21 32 19Z" fill="none" stroke="#ffd36b" strokeWidth="4" strokeLinejoin="round" />
+        </svg>
+        <span className="text-body font-semibold text-text-primary">New badge</span>
+        <span className="text-caption text-text-secondary">Tap to open</span>
+      </button>
+    )
+  }
   return (
     <div
       onClick={onShare}
@@ -95,6 +134,7 @@ function BadgeCard({ badge, onShare }: { badge: Badge; onShare?: () => void }) {
         'glass-card ach-card relative flex flex-col items-center gap-1 overflow-hidden p-3 text-center',
         badge.earned ? 'ach-earned' : 'ach-locked',
         onShare && 'cursor-pointer active:scale-95',
+        opened && 'ach-opened',
       )}
     >
       {onShare && (

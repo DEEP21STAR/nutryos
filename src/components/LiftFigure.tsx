@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { liftPattern, type LiftPattern } from '@/lib/liftPattern'
+import { liftPattern, workingPartKnown, type LiftPattern } from '@/lib/liftPattern'
+import { useEffects } from '@/lib/effects'
 import { figureBuild, loadBuild, LOOK_CHANGE_EVENT } from '@/lib/profileLook'
 import { figureColor, loadFigureSex, saveFigureSex, SEX_CHANGE_EVENT, type FigureSex } from '@/lib/profileSex'
 
@@ -30,6 +31,15 @@ const P: Record<LiftPattern, [Pose, Pose]> = {
     { head: [60, 14], neck: [60, 24], hip: [60, 52], knee: [60, 72], ankle: [60, 92], elbow: [60, 44], wrist: [62, 64] },
     { head: [60, 14], neck: [60, 24], hip: [60, 52], knee: [60, 72], ankle: [60, 92], elbow: [60, 44], wrist: [72, 32] },
   ],
+}
+/** The part doing the work in each movement, which lights up in time with the rep. */
+const WORK: Record<LiftPattern, (p: Pose) => string> = {
+  squat: (p) => `M${j(p.hip)} L${j(p.knee)}`,
+  bench: (p) => `M${j(p.neck)} L${j(p.elbow)}`,
+  deadlift: (p) => `M${j(p.neck)} L${j(p.hip)} L${j(p.knee)}`,
+  press: (p) => `M${j(p.neck)} L${j(p.elbow)}`,
+  row: (p) => `M${j(p.hip)} L${j(p.neck)} L${j(p.elbow)}`,
+  curl: (p) => `M${j(p.neck)} L${j(p.elbow)}`,
 }
 const j = (a: [number, number]) => `${a[0]},${a[1]}`
 const seq = (f: (p: Pose) => string, a: Pose, b: Pose) => `${f(a)};${f(b)};${f(a)}`
@@ -74,7 +84,10 @@ function useBuild() {
   return b
 }
 
-export function LiftFigure({ name, calm }: { name: string; calm: boolean }) {
+/** `sets`: how many sets of this exercise are logged in this workout. Each one makes the working muscles glow warmer. */
+export function LiftFigure({ name, calm, sets = 0 }: { name: string; calm: boolean; sets?: number }) {
+  const magic = useEffects() === 'magic'
+  const heat = Math.min(1, sets / 5)
   const accent = figureColor(useFigureSex())
   const shape = figureBuild(useBuild())
   const pat = liftPattern(name)
@@ -90,6 +103,16 @@ export function LiftFigure({ name, calm }: { name: string; calm: boolean }) {
       <path d={spine(still)} {...stroke}>{anim('d', seq(spine, a, b))}</path>
       <path d={leg(still)} {...stroke}>{anim('d', seq(leg, a, b))}</path>
       <path d={arm(still)} {...stroke} stroke={`color-mix(in oklab, ${accent} 55%, white)`}>{anim('d', seq(arm, a, b))}</path>
+      {magic && workingPartKnown(name) && (
+        <g data-testid="muscle-glow" data-heat={heat} style={{ opacity: 0.4 + heat * 0.6, transition: 'opacity .8s' }}>
+          <path d={WORK[pat](still)} fill="none" stroke="#ff8a3d" strokeWidth={shape.stroke + 5} strokeLinecap="round" strokeLinejoin="round" style={{ filter: `blur(${2 + heat * 1.5}px)` }}>
+            {anim('d', seq(WORK[pat], a, b))}{!calm && <animate attributeName="opacity" values=".25;1;.25" dur={dur} repeatCount="indefinite" />}
+          </path>
+          <path d={WORK[pat](still)} fill="none" stroke="#ffe0a8" strokeWidth={shape.stroke * 0.45} strokeLinecap="round" strokeLinejoin="round">
+            {anim('d', seq(WORK[pat], a, b))}{!calm && <animate attributeName="opacity" values=".15;1;.15" dur={dur} repeatCount="indefinite" />}
+          </path>
+        </g>
+      )}
       <circle cx={still.head[0]} cy={still.head[1]} r={shape.head} fill={accent}>{anim('cx', `${a.head[0]};${b.head[0]};${a.head[0]}`)}{anim('cy', `${a.head[1]};${b.head[1]};${a.head[1]}`)}</circle>
       <circle cx={still.wrist[0]} cy={still.wrist[1]} r="5.5" fill="#fbbf24">{anim('cx', `${a.wrist[0]};${b.wrist[0]};${a.wrist[0]}`)}{anim('cy', `${a.wrist[1]};${b.wrist[1]};${a.wrist[1]}`)}</circle>
     </svg>

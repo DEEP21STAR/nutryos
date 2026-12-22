@@ -11,3 +11,9 @@ export function liftPattern(name: string): LiftPattern {
   if (/overhead|shoulder|military|ohp|arnold|lateral raise|press/.test(n)) return 'press'
   return 'squat' // squats, lunges, leg press and anything unknown share the squat motion
 }
+
+/** False for anything drawn with a borrowed movement (unknown names, calf raises), so the figure never lights the wrong muscle. */
+export function workingPartKnown(name: string): boolean {
+  const n = name.toLowerCase()
+  return !/calf/.test(n) && (liftPattern(name) !== 'squat' || /squat|lunge|leg press|leg extension|leg curl|step ?-?up/.test(n))
+}

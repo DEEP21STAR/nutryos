@@ -7,6 +7,8 @@ import { SetVoiceButton } from '@/components/SetVoiceButton'
 import { loadExerciseLibrary, searchExerciseLibrary, type LibraryExercise } from '@/lib/exerciseLibrary'
 import { ExercisePhotoButton } from '@/components/ExercisePhotoButton'
 import { countPatternFor } from '@/lib/repCounter'
+import { RestBreath } from '@/components/RestBreath'
+import { useEffects } from '@/lib/effects'
 import { FigureSexPick, LiftFigure } from '@/components/LiftFigure'
 import { howToUrl } from '@/lib/gymStats'
 const MimiNotes = lazy(() => import('@/components/MimiNotes')) // large exercise data: loads only when a lift is shown
@@ -174,6 +176,7 @@ function SessionSheet({
   const [restLen, setRestLen] = useState(90)
   const [autoRest, setAutoRest] = useState(true)
   const [restLeft, setRestLeft] = useState(0)
+  const magic = useEffects() === 'magic'
   const [, setTick] = useState(0)
   const [summary, setSummary] = useState<StrengthSession | null>(null)
   const restTimer = useRef<number | null>(null)
@@ -437,7 +440,7 @@ function SessionSheet({
 
         {normName(exercise) !== '' && (
           <div className="flex flex-col gap-2 rounded-xl p-3" style={{ background: 'color-mix(in oklab, var(--color-text-primary) 5%, transparent)' }} data-testid="session-figure">
-            <LiftFigure name={exercise} calm={prefersReducedMotion()} />
+            <LiftFigure name={exercise} calm={prefersReducedMotion()} sets={current?.sets.length ?? 0} />
             <div className="flex items-center justify-between gap-2">
               <FigureSexPick />
               <a href={howToUrl(exercise)} target="_blank" rel="noopener noreferrer" aria-label={`How to do ${exercise} (opens in a new tab)`} className="text-caption underline text-text-secondary">How to do it</a>
@@ -512,6 +515,7 @@ function SessionSheet({
             <span className="text-caption text-text-tertiary">Rest timer</span>
             <span aria-live="off" className="text-body font-semibold" style={{ color: restLeft > 0 ? STRENGTH_COLOR : undefined }}>{restLeft > 0 ? fmtClock(restLeft) : 'Ready'}</span>
           </div>
+          {magic && restLeft > 0 && !prefersReducedMotion() && <RestBreath color={STRENGTH_COLOR} />}
           <div className="flex flex-wrap items-center gap-1.5">
             {REST_PRESETS.map((n) => (
               <button key={n} onClick={() => { setRestLen(n); startRest(n) }}
