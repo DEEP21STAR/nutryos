@@ -58,6 +58,7 @@ export function ConfirmLog({
   logSource = 'voice',
   noteChanges = [],
   fixSeed = '',
+  saveError = null,
   onConfirm,
   onCancel,
 }: {
@@ -90,6 +91,8 @@ export function ConfirmLog({
   noteChanges?: string[]
   /** Part of that note the app could not apply by itself: pre-fills the Fix it box. */
   fixSeed?: string
+  /** Why the last try to save this meal failed, shown right above the button. */
+  saveError?: string | null
   onConfirm: (meal: Meal) => void
   onCancel: () => void
 }) {
@@ -625,6 +628,7 @@ export function ConfirmLog({
           </p>
         )}
         {aiError && <p className="mb-2 text-center text-caption text-accent-danger">{aiError}</p>}
+        {saveError && <p role="alert" className="mb-2 text-center text-body text-accent-energy" data-testid="save-problem">{saveError}</p>}
         <button
           onClick={confirm}
           disabled={!canLogMeal(items)}

@@ -110,6 +110,12 @@ type Stage = 'idle' | 'mode-select' | 'camera' | 'photo-consent' | 'voice' | 'me
  * screens and the cinematic/intelligence layer are still deliberately not
  * built — this round only replaced the mock data layer with real calls.
  */
+/** Plain words for a meal that did not save. */
+function saveProblem(err: unknown): string {
+  const why = err === null || !navigator.onLine || /fetch|network|load failed/i.test(err instanceof Error ? err.message : '') ? 'No connection, so this was not saved.' : 'This could not be saved just now.'
+  return `${why} Your meal is still here: try again in a moment.`
+}
+
 export default function App() {
   const effects = useEffects()
   const [activeTab, setActiveTab] = useState<TabKey>('today')
@@ -127,12 +133,15 @@ export default function App() {
   const [voiceSeed, setVoiceSeed] = useState('')
   const [draftNoteChanges, setDraftNoteChanges] = useState<string[]>([])
   const [draftFixSeed, setDraftFixSeed] = useState('')
+  // A meal that could not be saved goes back to the confirm screen with this message, nothing lost.
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const saveFailed = useRef(false)
   // One place to react to "identification finished, food recognized" rather than duplicating a
   // sound/haptic call at every one of handleCapture's several setStage('confirm') exit points
   // (Ollama success, Gemini success, on-device success, on-device skipped) — this fires exactly
   // once per transition into 'confirm', regardless of which path got there.
   useEffect(() => {
-    if (stage === 'confirm') {
+    if (stage === 'confirm' && !saveFailed.current) {
       playScanSuccessPing()
       hapticSuccess()
     }
@@ -603,11 +612,13 @@ export default function App() {
     quickSaving.current = true
     try {
       const savedMeal = await insertMeal(userId, null, items.map((it) => ({ ...it, id: uid() })))
+      setStatusMessage(null)
       recordLoggedItems(items)
       celebrateMeal(savedMeal)
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Failed to save meal to Supabase.')
+      setStatusMessage(/fetch|network|load failed/i.test(err instanceof Error ? err.message : '') ? 'No connection, so that meal was not saved. Please try again.' : 'That meal could not be saved. Please try again.')
+      window.scrollTo({ top: 0, behavior: 'smooth' }) // the message sits at the top of the page
     } finally {
       quickSaving.current = false
     }
@@ -635,9 +646,10 @@ export default function App() {
 
   async function handleConfirm(draft: Meal) {
     if (!userId) {
-      setStatusMessage('Not signed in to Supabase yet — cannot log this meal.')
+      setSaveError(saveProblem(null))
       return
     }
+    setSaveError(null)
     setStage('logging')
     try {
       const savedMeal = await insertMeal(userId, capturedPhoto?.blob ?? null, draft.items, {
@@ -649,14 +661,21 @@ export default function App() {
       setMeals((prev) => (prev.some((m) => m.id === savedMeal.id) ? prev : [...prev, savedMeal]))
       setStatusMessage(null)
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Failed to save meal to Supabase.')
-    } finally {
-      setStage('idle')
-      setCapturedPhoto(null)
-      setDraftItems([])
-      setDraftIsEatingOut(false)
-      setDraftRestaurantName('')
+      // keep the photo and every edit: go back to the same screen instead of throwing the meal away
+      saveFailed.current = true
+      setSaveError(saveProblem(err))
+      setDraftItems(draft.items)
+      setDraftIsEatingOut(!!draft.isEatingOut)
+      setDraftRestaurantName(draft.restaurantName ?? '')
+      setStage('confirm')
+      return
     }
+    saveFailed.current = false
+    setStage('idle')
+    setCapturedPhoto(null)
+    setDraftItems([])
+    setDraftIsEatingOut(false)
+    setDraftRestaurantName('')
   }
 
   /** Reopens setup with the old answers filled in, starting from the newest weight we know. Nothing changes until it is finished. */
@@ -953,8 +972,11 @@ export default function App() {
           identificationNote={statusMessage}
           noteChanges={draftNoteChanges}
           fixSeed={draftFixSeed}
+          saveError={saveError}
           onConfirm={handleConfirm}
           onCancel={() => {
+            setSaveError(null)
+            saveFailed.current = false
             setStage('idle')
             setCapturedPhoto(null)
             setDraftItems([])
