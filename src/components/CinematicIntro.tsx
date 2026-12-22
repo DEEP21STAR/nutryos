@@ -253,7 +253,7 @@ export function CinematicIntro({ full, onDone, onFail }: { full: boolean; onDone
       // a stalled frame slows the film slightly instead of skipping part of it
       const dt = last ? (now - last) / 1000 : 0
       last = now
-      t += Math.min(dt, 0.12) // keeps time down to about 8 frames a second
+      t += Math.min(dt, 0.5) // keeps real time even at 2 frames a second, so a slow phone still reaches the smile before the safety timer
       // slower phones: fewer particles and a softer canvas after a fair sample
       if (++frames <= 24) { busy += dt; if (frames === 24 && busy / 23 > 0.028) { count = Math.round(count * (busy / 23 > 0.07 ? 0.2 : 0.5)); dpr = 1 } }
 
